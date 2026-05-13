@@ -518,7 +518,6 @@ function renderConsolidatedTable(data) {
   // Render each EAN group followed by its average row
   for (const group of groupedRows) {
     for (const r of group.rows) {
-      const flagClass = getFlagClass(r.price_type_flag);
       html += `<tr>
         <td class="mono">${esc(r.ean)}</td>
         <td>${esc(r.brand)}</td>
