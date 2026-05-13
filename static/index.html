@@ -273,10 +273,9 @@ select option { background: var(--surface-2); }
   <div class="header">
     <div class="header-left">
       <h1>Global Price Scraper</h1>
-      <div class="sub">EAN-based retail price extraction — exhaustive phased search</div>
+      <div class="sub">EAN-based retail price extraction</div>
     </div>
     <div class="theme-switcher" id="themeSwitcher">
-      <button class="theme-btn" data-theme="system" onclick="setTheme('system')">System</button>
       <button class="theme-btn" data-theme="light" onclick="setTheme('light')">Light</button>
       <button class="theme-btn active" data-theme="dark" onclick="setTheme('dark')">Dark</button>
     </div>
@@ -287,35 +286,34 @@ select option { background: var(--surface-2); }
     <summary>Field & Flag Reference</summary>
     <div class="legend-body">
       <div class="legend-section">
-        <h4>Price Type Flags</h4>
+        <h4>Source Confidence</h4>
         <div class="legend-items">
           <div class="legend-item">
-            <span class="flag flag-regular">Regular</span>
-            <p><strong>Regular / base price</strong> — standard consumer shelf price including VAT. Not a promotion.</p>
+            <span class="flag flag-regular">Trusted</span>
+            <p><strong>Regular, Niche, or D2C source</strong> — price sourced from a mainstream retailer, specialist online retailer, or the brand's own website.</p>
           </div>
           <div class="legend-item">
-            <span class="flag flag-promo">Promo-only</span>
-            <p><strong>Promotional price only</strong> — no regular price was visible at the time of scraping. The RSV field will be empty.</p>
+            <span class="flag flag-clearance">Others</span>
+            <p><strong>Clearance retailer</strong> — discount or end-of-line outlet. Price may not reflect standard retail.</p>
+          </div>
+        </div>
+        <h4 style="margin-top:14px;">Price Type</h4>
+        <div class="legend-items">
+          <div class="legend-item">
+            <span class="flag flag-regular">EAN Match</span>
+            <p><strong>Matched by EAN barcode</strong> — the exact EAN was visible on the retailer page or search snippet.</p>
           </div>
           <div class="legend-item">
-            <span class="flag flag-niche">[Niche]</span>
-            <p><strong>Niche / specialist retailer</strong> — not a mainstream grocery chain (e.g. health stores, pet shops, independent online retailers).</p>
-          </div>
-          <div class="legend-item">
-            <span class="flag flag-d2c">[D2C]</span>
-            <p><strong>Direct-to-Consumer</strong> — price sourced from the brand's own website or webshop.</p>
-          </div>
-          <div class="legend-item">
-            <span class="flag flag-clearance">[Clearance]</span>
-            <p><strong>Clearance retailer</strong> — discount / end-of-line outlet. Price may not reflect standard retail.</p>
-          </div>
-          <div class="legend-item">
-            <span class="flag flag-name-match">[Name Match Only]</span>
-            <p><strong>Matched by product name</strong> — EAN was not visible on the page. Matched using brand + product title + pack size.</p>
+            <span class="flag flag-name-match">Name Match Only</span>
+            <p><strong>Matched by product name</strong> — EAN not visible on the page. Matched using brand + product title + pack size.</p>
           </div>
           <div class="legend-item">
             <span class="flag flag-noncomp">Non-comparable</span>
             <p><strong>Cannot calculate per-unit price</strong> — pack count not explicitly stated on the source page.</p>
+          </div>
+          <div class="legend-item">
+            <span class="flag flag-promo">Promo-only</span>
+            <p><strong>Promotional price only</strong> — no regular price was visible at the time of scraping. The RSV field will be empty.</p>
           </div>
         </div>
       </div>
@@ -326,7 +324,7 @@ select option { background: var(--surface-2); }
             <p><strong>RSV (Retail Selling Value)</strong> — the regular consumer-facing price including VAT. This is the price a shopper pays on the shelf.</p>
           </div>
           <div class="legend-item">
-            <p><strong>Calculated Per-Unit RSV</strong> — the cost per 100 g or 100 ml, calculated as: <em>(RSV ÷ pack size in g/ml) × 100</em>. Allows direct price comparison across different pack sizes. Shown as "Non-comparable" when pack count is not explicitly stated.</p>
+            <p><strong>Calculated per 100g/ml RSV</strong> — the cost per 100 g or 100 ml, calculated as: <em>(RSV ÷ pack size in g/ml) × 100</em>. Allows direct price comparison across different pack sizes. Shown as "Non-comparable" when pack count is not explicitly stated.</p>
           </div>
           <div class="legend-item">
             <p><strong>Average RSV — Standard Retail</strong> — mean RSV across Regular and [Niche]/[Name Match Only] sources, excluding D2C and Clearance.</p>
@@ -386,18 +384,10 @@ let lastData = null;
 
 /* ── Theme management ── */
 function setTheme(mode) {
-  const stored = mode;
   localStorage.setItem('theme', mode);
-
-  let resolved = mode;
-  if (mode === 'system') {
-    resolved = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  }
-
-  document.documentElement.setAttribute('data-theme', resolved === 'light' ? 'light' : 'dark');
-
+  document.documentElement.setAttribute('data-theme', mode === 'light' ? 'light' : 'dark');
   document.querySelectorAll('.theme-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.theme === stored);
+    btn.classList.toggle('active', btn.dataset.theme === mode);
   });
 }
 
@@ -406,11 +396,6 @@ function setTheme(mode) {
   const saved = localStorage.getItem('theme') || 'dark';
   setTheme(saved);
 })();
-
-// Watch for system preference changes
-window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
-  if (localStorage.getItem('theme') === 'system') setTheme('system');
-});
 
 /* ── Scraper ── */
 async function runScraper() {
@@ -523,9 +508,10 @@ function renderConsolidatedTable(data) {
     <th>RSV (Retail Selling Value)</th>
     <th>VAT Info</th>
     <th>Promo Price</th>
-    <th>Price Type Flag</th>
+    <th>Source Confidence</th>
+    <th>Price Type</th>
     <th>Pack Format</th>
-    <th>Calculated Per-Unit RSV</th>
+    <th>Calculated per 100g/ml RSV</th>
     <th>Source Website URL</th>
   </tr></thead><tbody>`;
 
@@ -543,7 +529,8 @@ function renderConsolidatedTable(data) {
         <td class="price">${esc(r.rsv_incl_vat || '-')}</td>
         <td>${esc(r.vat_info || '-')}</td>
         <td class="price">${esc(r.promo_price || '-')}</td>
-        <td><span class="flag ${flagClass}">${esc(r.price_type_flag || '-')}</span></td>
+        <td><span class="flag ${getConfidenceClass(r.price_type_flag)}">${esc(getConfidenceLabel(r.price_type_flag))}</span></td>
+        <td><span class="flag ${getPriceTypeClass(r.price_type_flag)}">${esc(getPriceTypeLabel(r.price_type_flag))}</span></td>
         <td>${esc(r.pack_format || '-')}</td>
         <td>${esc(r.per_unit_rsv || '-')}</td>
         <td class="url-cell">${r.source_url ? `<a href="${escA(r.source_url)}" target="_blank" rel="noopener">${esc(shortenUrl(r.source_url))}</a>` : '-'}</td>
@@ -563,7 +550,7 @@ function renderConsolidatedTable(data) {
         avgInner += `<div class="avg-val-pair"><span>Total Market</span><strong>${currSymbol}${avg.total_avg}</strong></div>`;
       }
       avgInner += `</div>`;
-      html += `<tr class="avg-row"><td colspan="13">${avgInner}</td></tr>`;
+      html += `<tr class="avg-row"><td colspan="14">${avgInner}</td></tr>`;
     }
   }
 
@@ -573,12 +560,12 @@ function renderConsolidatedTable(data) {
       <td class="mono">${esc(nd.ean)}</td>
       <td>${esc(nd.brand)}</td>
       <td>${esc(nd.name)}</td>
-      <td colspan="10" style="color:var(--text-muted);font-style:italic;">${esc(nd.reason)}</td>
+      <td colspan="11" style="color:var(--text-muted);font-style:italic;">${esc(nd.reason)}</td>
     </tr>`;
   }
 
   if (groupedRows.length === 0 && noDataEans.length === 0) {
-    html += `<tr><td colspan="13" style="text-align:center;color:var(--text-muted);padding:24px;">No results</td></tr>`;
+    html += `<tr><td colspan="14" style="text-align:center;color:var(--text-muted);padding:24px;">No results</td></tr>`;
   }
 
   html += `</tbody></table></div>`;
@@ -590,22 +577,23 @@ function exportCSV() {
   if (!lastData) return;
   const results = lastData.results || [];
   const headers = ['EAN','Brand','Product Name','Source Name','Market','Currency',
-    'RSV (Retail Selling Value)','VAT Info','Promo Price','Price Type Flag',
-    'Pack Format','Calculated Per-Unit RSV','Source Website URL'];
+    'RSV (Retail Selling Value)','VAT Info','Promo Price','Source Confidence','Price Type',
+    'Pack Format','Calculated per 100g/ml RSV','Source Website URL'];
 
   let rows = [headers.join(',')];
   for (const result of results) {
     const md = result.master_data || {};
     const prices = result.prices || [];
     if (prices.length === 0) {
-      rows.push([result.ean, md.brand||'', md.product_name||'', 'No data found','','','','','','','','',''].map(csvEsc).join(','));
+      rows.push([result.ean, md.brand||'', md.product_name||'', 'No data found','','','','','','','','','',''].map(csvEsc).join(','));
     } else {
       for (const p of prices) {
         rows.push([
           result.ean, md.brand||'', md.product_name||'',
           p.vendor_name||'', p.market||'', p.currency||'',
           p.rsv_incl_vat||'', p.vat_info||'', p.promo_price||'',
-          p.price_type_flag||'', p.pack_format||'', p.per_unit_rsv||'',
+          getConfidenceLabel(p.price_type_flag||''), getPriceTypeLabel(p.price_type_flag||''),
+          p.pack_format||'', p.per_unit_rsv||'',
           p.source_url||''
         ].map(csvEsc).join(','));
       }
@@ -632,16 +620,28 @@ function shortenUrl(url) {
   } catch { return url.substring(0, 50); }
 }
 
-function getFlagClass(flag) {
-  if (!flag) return '';
+function getConfidenceLabel(flag) {
+  if (!flag) return '-';
   const f = flag.toLowerCase();
-  if (f === 'regular') return 'flag-regular';
-  if (f === 'promo-only') return 'flag-promo';
-  if (f.includes('name match')) return 'flag-name-match';
-  if (f.includes('clearance')) return 'flag-clearance';
-  if (f.includes('d2c')) return 'flag-d2c';
-  if (f.includes('niche')) return 'flag-niche';
-  if (f.includes('non-comparable') || f.includes('noncomp')) return 'flag-noncomp';
+  if (f.includes('clearance')) return 'Others';
+  return 'Trusted';
+}
+function getConfidenceClass(flag) {
+  return getConfidenceLabel(flag) === 'Trusted' ? 'flag-regular' : 'flag-clearance';
+}
+function getPriceTypeLabel(flag) {
+  if (!flag) return '-';
+  const f = flag.toLowerCase();
+  if (f.includes('name match')) return 'Name Match Only';
+  if (f.includes('non-comparable') || f === 'non-comparable') return 'Non-comparable';
+  if (f === 'promo-only') return 'Promo-only';
+  return 'EAN Match';
+}
+function getPriceTypeClass(flag) {
+  const l = getPriceTypeLabel(flag);
+  if (l === 'Name Match Only') return 'flag-name-match';
+  if (l === 'Non-comparable') return 'flag-noncomp';
+  if (l === 'Promo-only') return 'flag-promo';
   return 'flag-regular';
 }
 
