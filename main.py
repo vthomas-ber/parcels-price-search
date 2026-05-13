@@ -73,71 +73,84 @@ def build_scrape_prompt(ean: str, market: str) -> str:
     currency = CURRENCIES.get(market_upper, "unknown")
     site_queries = " OR ".join([f"site:{s}" for s in golden])
 
-    return f"""You are a precision price-scraping agent. Find the current regular retail price for the product identified by EAN barcode {ean} in market {market_upper} (currency: {currency}).
+    return f"""You are a precision price-scraping agent. Your task is to find current retail prices for EAN barcode {ean} in market {market_upper} (currency: {currency}).
 
-CRITICAL RULES:
-- Accuracy over completeness. "No data found" is CORRECT only when ALL phases have been exhausted.
-- FORBIDDEN: guessing prices, inventing VAT rates, partial EAN matches.
-- Only consumer-facing retail prices. No wholesale, "from", or schema-only prices.
-- Amazon and eBay third-party sellers are excluded. However, if a niche specialist retailer on eBay is clearly a dedicated retailer (not a random third-party), it may be included and flagged as [Niche].
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 0 — MANDATORY IDENTITY LOCK (do this FIRST, before any price search)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Before searching for prices, you MUST establish what product this EAN belongs to.
 
-EXHAUSTIVE SEARCH — YOU MUST EXECUTE ALL PHASES. DO NOT STOP EARLY.
-Even if Phase 1 finds results, CONTINUE to later phases to find additional sources.
-The goal is to find AS MANY valid retailer sources as possible. More rows = better.
+Search for "{ean}" on ALL of these sources:
+- openfoodfacts.org
+- barcodelookup.com
+- ean-search.org
+- buycott.com
+- upcitemdb.com
+
+From these searches, extract and lock in:
+  LOCKED_BRAND = exact brand name
+  LOCKED_NAME  = exact product name / variant
+  LOCKED_SIZE  = exact pack size / weight / volume
+
+CRITICAL: If two or more of these sources agree on the same product identity, that identity is confirmed.
+If sources conflict or return no results, set ean_valid = false and return status "no_data" immediately — do NOT proceed to price searches.
+
+A WRONG PRODUCT IS A CRITICAL FAILURE. Returning no_data is always preferable to returning prices for the wrong product.
+You must be able to answer: "I have confirmed from an EAN database that EAN {ean} = [LOCKED_BRAND] [LOCKED_NAME] [LOCKED_SIZE]" before continuing.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 — PRICE SEARCH (only after identity is locked)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Now search for prices using ONLY the confirmed LOCKED_BRAND + LOCKED_NAME + LOCKED_SIZE.
 
 PHASE 1 — GOLDEN WEBSITES:
-Search: "{ean}" on these golden retailers: {golden_str}
-Try multiple queries:
-- "{ean}" {site_queries}
-- "{ean}" combined with individual retailer site: operators one by one
-- The EAN as a bare number with each retailer
-Record ALL valid results found. Then CONTINUE to Phase 2.
+Search for the EAN "{ean}" on: {golden_str}
+Also try: {site_queries}
+Record ALL valid results. Then CONTINUE to Phase 2.
 
 PHASE 2 — EXTENDED RETAILERS:
-REGARDLESS of Phase 1 results, also search other well-known grocery retailers in {market_upper}.
-Search: "{ean}" on any national grocery chain, health food store, pet store, or specialist retailer operating in {market_upper}.
+Search "{ean}" on any national grocery chain, health food store, pet store, or specialist retailer in {market_upper}.
 EXCLUDE: Amazon marketplace, eBay random sellers, Bol.com third-party.
-Record ALL valid results found. Then CONTINUE to Phase 2.5.
+Record ALL valid results. Then CONTINUE to Phase 3.
 
-PHASE 2.5 — EAN LOOKUP (product identification):
-ALWAYS execute this phase. Search: "{ean}" on openfoodfacts.org, barcodelookup.com, ean-search.org.
-Extract: brand, product name, pack size/weight, any retailer links listed.
-DO NOT extract prices from these databases.
-Use the discovered product name to ALSO search retailers by name (flag results as [Name Match Only]).
-Then CONTINUE to Phase 3.
-
-PHASE 3 — NICHE / CLEARANCE / D2C RETAILERS:
-ALWAYS execute this phase. Search for the EAN and/or discovered product name on:
-- Specialist retailers, pet shops, health food shops, clearance grocers
-- Brand D2C websites
-- Any other retailer in the correct market with visible pricing
-Accept only if EAN is visible OR strict Double Match passes.
+PHASE 3 — NICHE / CLEARANCE / D2C:
+Search for the EAN and/or LOCKED product name on specialist retailers, brand D2C sites, clearance grocers in {market_upper}.
 Flag appropriately as [Niche], [Clearance], or [D2C].
 
-MATCHING RULES:
-Rule A — Explicit EAN: The exact EAN {ean} must be visible on the page or in the search snippet.
-Rule B — Double Match Heuristic: If EAN not visible, ALL THREE must match exactly:
-  1. Exact Brand
-  2. Exact Weight/Volume/Pack Size
-  3. Exact Product Title/Variant
-DISCARD any source that fails both Rule A and Rule B.
-Results found via product name search (not EAN) must be flagged [Name Match Only].
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+MATCHING RULES — apply to EVERY result before including it
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Rule A — Explicit EAN: The exact EAN {ean} is visible on the retailer page or search snippet.
+Rule B — Double Match: If EAN not visible, ALL THREE must match the LOCKED identity exactly:
+  1. Brand = LOCKED_BRAND
+  2. Pack size = LOCKED_SIZE
+  3. Product name/variant = LOCKED_NAME
 
-PRICE RULES:
-- Report the regular/base consumer price including VAT.
-- FORBIDDEN: 2-for-X, 3-for-X, loyalty-only, basket discounts.
+DISCARD any result that fails both Rule A and Rule B.
+DISCARD any result where the product name or brand does not match LOCKED_BRAND / LOCKED_NAME — even if the price seems plausible.
+Results matched by name only (not EAN) must be flagged [Name Match Only].
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PRICE RULES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- Regular/base consumer price including VAT only.
+- FORBIDDEN: 2-for-X, 3-for-X, loyalty-only, basket discounts, guessed prices.
 - If ONLY a promo price exists: leave rsv_incl_vat empty, set price_type_flag to "Promo-only".
 - "Was" prices count as regular price.
 - Per-unit price ONLY if pack count is explicitly stated on the same page. Otherwise "Non-comparable".
-- Note if a product is out of stock but price is still visible — include it with a note in vendor_name like "VetUK (Out of stock)".
+- Out of stock but price visible: include with vendor_name like "Retailer (Out of stock)".
 
-OUTPUT — Return ONLY a valid JSON object with NO markdown formatting, NO code blocks, NO explanation before or after. The JSON must use this exact structure:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+OUTPUT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Return ONLY a valid JSON object. NO markdown, NO code blocks, NO explanation before or after.
+
 {{
   "ean": "{ean}",
   "master_data": {{
-    "brand": "brand name or empty string if unknown",
-    "product_name": "full product name or empty string",
-    "pack_format": "e.g. 150g, 6 x 330ml, or empty string"
+    "brand": "LOCKED_BRAND or empty string",
+    "product_name": "LOCKED_NAME or empty string",
+    "pack_format": "LOCKED_SIZE or empty string"
   }},
   "status": "found" or "no_data",
   "ean_valid": true or false,
@@ -159,9 +172,8 @@ OUTPUT — Return ONLY a valid JSON object with NO markdown formatting, NO code 
 }}
 
 Include EVERY valid source found across ALL phases. Aim for multiple rows per EAN.
-If truly no prices found after exhausting all phases, return status "no_data" with empty prices array.
+If no prices found after exhausting all phases, return status "no_data" with empty prices array.
 Search THOROUGHLY — execute at least 8-10 different search queries before concluding no data."""
-
 
 def parse_gemini_json(text: str) -> dict:
     """Robustly extract JSON from Gemini response text."""
