@@ -128,13 +128,27 @@ select option { background: var(--surface-2); }
 
 /* Progress bar */
 .progress-wrap {
-  display: none; margin-top: 12px; background: var(--surface-2);
-  border-radius: 6px; height: 6px; overflow: hidden;
+  display: none; margin-top: 14px;
 }
 .progress-wrap.active { display: block; }
+.progress-meta {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 6px;
+}
+.progress-stage {
+  font-size: 11.5px; color: var(--text-dim); font-family: var(--mono);
+  font-style: italic;
+}
+.progress-pct {
+  font-size: 11.5px; font-weight: 700; font-family: var(--mono);
+  color: var(--accent);
+}
+.progress-track {
+  background: var(--surface-2); border-radius: 6px; height: 6px; overflow: hidden;
+}
 .progress-bar {
   height: 100%; background: var(--accent); border-radius: 6px;
-  transition: width 0.4s ease; width: 0%;
+  transition: width 0.5s ease; width: 0%;
 }
 
 /* Legend card */
@@ -169,6 +183,35 @@ select option { background: var(--surface-2); }
   font-size: 12px; color: var(--text-dim); line-height: 1.6;
 }
 .legend-note strong { color: var(--text); }
+
+/* Summary table */
+.summary-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden; margin-bottom: 16px;
+  animation: fadeUp 0.3s ease;
+}
+.summary-title {
+  padding: 14px 24px; background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  font-size: 13px; font-weight: 700; color: var(--text-dim);
+  text-transform: uppercase; letter-spacing: 0.4px;
+}
+.stable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.stable th {
+  background: var(--surface-3); color: var(--text-dim);
+  font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.4px; padding: 9px 16px; text-align: left;
+  white-space: nowrap; border-bottom: 1px solid var(--border);
+}
+.stable td { padding: 10px 16px; border-bottom: 1px solid var(--border); }
+.stable tr:last-child td { border-bottom: none; }
+.stable tr:hover td { background: rgba(74,124,255,0.04); }
+.stable .rsv-val { font-family: var(--mono); font-weight: 600; color: var(--success); }
+.stable .rsv-empty { color: var(--text-muted); font-style: italic; font-size: 11px; }
+.mq-all { background: var(--success-bg); color: var(--success); }
+.mq-mixed { background: var(--warn-bg); color: var(--warn); }
+.mq-name { background: rgba(139,92,246,0.12); color: #a78bfa; }
+.mq-nodata { background: var(--error-bg); color: var(--error); }
 
 /* Results — single consolidated table */
 .results-section { margin-top: 8px; }
@@ -372,7 +415,13 @@ select option { background: var(--surface-2); }
       <span class="status-msg" id="statusMsg"></span>
     </div>
     <div class="progress-wrap" id="progressWrap">
-      <div class="progress-bar" id="progressBar"></div>
+      <div class="progress-meta">
+        <span class="progress-stage" id="progressStage">Initialising…</span>
+        <span class="progress-pct" id="progressPct">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
     </div>
   </div>
 
@@ -404,6 +453,8 @@ async function runScraper() {
   const resultsEl = document.getElementById('results');
   const progressWrap = document.getElementById('progressWrap');
   const progressBar = document.getElementById('progressBar');
+  const progressStage = document.getElementById('progressStage');
+  const progressPct = document.getElementById('progressPct');
 
   const market = document.getElementById('market').value;
   const eanText = document.getElementById('eans').value.trim();
@@ -412,20 +463,62 @@ async function runScraper() {
   if (!eans.length) { statusMsg.textContent = 'Enter at least one EAN.'; return; }
   if (eans.length > 10) { statusMsg.textContent = 'Max 10 EANs per request.'; return; }
 
+  const totalSecs = eans.length * 45;
+
   btn.disabled = true;
   btn.classList.add('loading');
   btn.querySelector('.btn-text').textContent = 'Scraping…';
-  statusMsg.textContent = `Processing ${eans.length} EAN${eans.length > 1 ? 's' : ''} — this may take 30-90 seconds…`;
+  statusMsg.textContent = '';
   resultsEl.innerHTML = '';
   progressWrap.classList.add('active');
-  progressBar.style.width = '0%';
 
-  // Fake progress
-  let pct = 0;
-  const pInterval = setInterval(() => {
-    pct = Math.min(pct + (90 - pct) * 0.04, 90);
+  // Stage definitions: [endPct, label, durationFraction]
+  const stages = [
+    { end: 30, label: 'Locking product identities…' },
+    { end: 70, label: 'Searching retailers across all phases…' },
+    { end: 90, label: 'Expanding to niche & specialist sources…' },
+    { end: 99, label: 'Calculating averages & finalising…' }
+  ];
+
+  let currentPct = 0;
+  let stageIdx = 0;
+
+  function updateProgress(pct) {
+    currentPct = pct;
     progressBar.style.width = pct + '%';
-  }, 500);
+    progressPct.textContent = Math.round(pct) + '%';
+    // Update stage label based on current pct
+    for (let i = 0; i < stages.length; i++) {
+      if (pct < stages[i].end) { progressStage.textContent = stages[i].label; break; }
+    }
+  }
+
+  updateProgress(0);
+
+  // Advance at a rate derived from totalSecs — tick every 600ms
+  // Each stage gets a share of the total time proportional to its pct range
+  const stageSpeeds = [
+    { range: 30, weight: 0.20 },  // identity lock — fastest (20% of time)
+    { range: 40, weight: 0.45 },  // retailer search — slowest (45%)
+    { range: 20, weight: 0.25 },  // niche expansion (25%)
+    { range: 9,  weight: 0.10 }   // finalising (10%)
+  ];
+
+  const tickMs = 600;
+  const pInterval = setInterval(() => {
+    // Find which stage we're in
+    let stageFor = 0;
+    for (let i = 0; i < stageSpeeds.length; i++) {
+      const stageEnd = stages[i].end;
+      if (currentPct < stageEnd) { stageFor = i; break; }
+    }
+    const s = stageSpeeds[stageFor];
+    const stageTotalMs = totalSecs * 1000 * s.weight;
+    const ticksInStage = stageTotalMs / tickMs;
+    const increment = s.range / ticksInStage;
+    const cap = stages[stageFor].end;
+    updateProgress(Math.min(currentPct + increment, cap));
+  }, tickMs);
 
   try {
     const res = await fetch('/scrape', {
@@ -435,7 +528,6 @@ async function runScraper() {
     });
 
     clearInterval(pInterval);
-    progressBar.style.width = '100%';
 
     if (!res.ok) {
       const err = await res.json();
@@ -444,23 +536,95 @@ async function runScraper() {
 
     const data = await res.json();
     lastData = data;
-    renderConsolidatedTable(data);
+
+    // Snap to 100%
+    progressStage.textContent = 'Done';
+    updateProgress(100);
+
     statusMsg.textContent = `Done — ${eans.length} EAN${eans.length > 1 ? 's' : ''} processed.`;
+    renderResults(data);
 
   } catch (e) {
     clearInterval(pInterval);
+    progressStage.textContent = 'Error';
     statusMsg.textContent = `Error: ${e.message}`;
     resultsEl.innerHTML = `<div class="error-msg">${esc(e.message)}</div>`;
   } finally {
     btn.disabled = false;
     btn.classList.remove('loading');
     btn.querySelector('.btn-text').textContent = 'Run Scraper';
-    setTimeout(() => { progressWrap.classList.remove('active'); }, 600);
+    setTimeout(() => { progressWrap.classList.remove('active'); }, 1200);
   }
 }
 
-function renderConsolidatedTable(data) {
+function renderResults(data) {
   const el = document.getElementById('results');
+  el.innerHTML = '';
+  const summaryEl = document.createElement('div');
+  const tableEl = document.createElement('div');
+  el.appendChild(summaryEl);
+  el.appendChild(tableEl);
+  renderSummaryTable(data, summaryEl);
+  renderConsolidatedTable(data, tableEl);
+}
+
+function renderSummaryTable(data, el) {
+  const results = data.results || [];
+  const averages = data.averages || {};
+  const currSymbol = { GBP: '£', EUR: '€', DKK: 'kr', SEK: 'kr', NOK: 'kr', PLN: 'zł' }[data.currency] || '';
+
+  let html = `<div class="summary-card">
+    <div class="summary-title">Results Summary</div>
+    <div class="table-wrap"><table class="stable">
+      <thead><tr>
+        <th>EAN</th>
+        <th>Product Name</th>
+        <th>Avg RSV — Standard Retail</th>
+        <th>Avg RSV — Total Market</th>
+        <th>Match Quality</th>
+      </tr></thead><tbody>`;
+
+  for (const result of results) {
+    const ean = result.ean || '?';
+    const md = result.master_data || {};
+    const prices = result.prices || [];
+    const avg = averages[ean] || {};
+    const productName = [md.brand, md.product_name].filter(Boolean).join(' — ') || '-';
+
+    let mqLabel = 'No Data';
+    let mqClass = 'mq-nodata';
+
+    if (prices.length > 0) {
+      const flags = prices.map(p => (p.price_type_flag || '').toLowerCase());
+      const hasNameMatch = flags.some(f => f.includes('name match'));
+      const hasEAN = flags.some(f => !f.includes('name match') && !f.includes('non-comparable') && !f.includes('promo'));
+      if (hasEAN && !hasNameMatch) { mqLabel = 'All EAN Match'; mqClass = 'mq-all'; }
+      else if (hasEAN && hasNameMatch) { mqLabel = 'Mixed'; mqClass = 'mq-mixed'; }
+      else { mqLabel = 'Name Match Only'; mqClass = 'mq-name'; }
+    }
+
+    const stdRsv = avg.standard_avg != null
+      ? `<span class="rsv-val">${currSymbol}${avg.standard_avg}</span>`
+      : `<span class="rsv-empty">—</span>`;
+    const totRsv = avg.total_avg != null
+      ? `<span class="rsv-val">${currSymbol}${avg.total_avg}</span>`
+      : `<span class="rsv-empty">—</span>`;
+
+    html += `<tr>
+      <td class="mono" style="font-size:11.5px;">${esc(ean)}</td>
+      <td>${esc(productName)}</td>
+      <td>${stdRsv}</td>
+      <td>${totRsv}</td>
+      <td><span class="flag ${mqClass}">${mqLabel}</span></td>
+    </tr>`;
+  }
+
+  html += `</tbody></table></div></div>`;
+  el.innerHTML = html;
+}
+
+function renderConsolidatedTable(data, el) {
+  el = el || document.getElementById('results');
   const results = data.results || [];
   const averages = data.averages || {};
   const currSymbol = { GBP: '£', EUR: '€', DKK: 'kr', SEK: 'kr', NOK: 'kr', PLN: 'zł' }[data.currency] || '';
