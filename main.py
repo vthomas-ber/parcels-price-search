@@ -444,10 +444,12 @@ def compute_averages(all_results: list[dict]) -> dict:
             except (ValueError, AttributeError):
                 continue
 
+            if "[Cross-border]" in flag:
+                continue
             all_valid_prices.append(val)
             if flag not in ("[Clearance]", "[D2C]"):
                 standard_prices.append(val)
-
+                
         std_avg = round(sum(standard_prices) / len(standard_prices), 2) if standard_prices else None
         total_avg = round(sum(all_valid_prices) / len(all_valid_prices), 2) if all_valid_prices else None
 
