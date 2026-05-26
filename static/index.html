@@ -401,8 +401,8 @@ select option { background: var(--surface-2); }
         </select>
       </div>
       <div class="field field-eans">
-        <label>EANs (1 per line)</label>
-        <textarea id="eans" placeholder="612322001773&#10;5000239054022&#10;5000354912337&#10;5060139435215&#10;5060040257036"></textarea>
+        <label>EANs (1 per line, optionally followed by product name)</label>
+        <textarea id="eans" placeholder="612322001773 Cheetos Crunchy Cheese 70g&#10;5000239054022&#10;5000354912337 Heinz Tomato Ketchup 342g"></textarea>
       </div>
     </div>
     <div class="actions">
@@ -456,11 +456,19 @@ async function runScraper() {
 
   const market = document.getElementById('market').value;
   const eanText = document.getElementById('eans').value.trim();
-  const eans = eanText.split('\n').map(e => e.trim()).filter(e => e.length > 0);
+  const parsedLines = eanText.split('\n').map(e => e.trim()).filter(e => e.length > 0);
+  const eans = parsedLines.map(line => line.split(/\s+/)[0]);
+  const productNames = {};
+  parsedLines.forEach(line => {
+    const parts = line.split(/\s+/);
+    const ean = parts[0];
+    const name = parts.slice(1).join(' ').trim();
+    if (name) productNames[ean] = name;
+  });
 
   if (!eans.length) { statusMsg.textContent = 'Enter at least one EAN.'; return; }
   if (eans.length > 10) { statusMsg.textContent = 'Max 10 EANs per request.'; return; }
-
+  
   const totalSecs = eans.length * 45;
 
   btn.disabled = true;
@@ -522,7 +530,7 @@ async function runScraper() {
     const res = await fetch('/scrape', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ market, eans })
+      body: JSON.stringify({ market, eans, product_names: productNames })
     });
 
     clearInterval(pInterval);
