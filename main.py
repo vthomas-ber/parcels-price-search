@@ -52,8 +52,6 @@ GOLDEN_SITES = {
     "DK": ["nemlig.com", "bilkatogo.dk", "rema1000.dk", "netto.dk"],
     "IT": ["carrefour.it", "conad.it", "esselunga.it", "coop.it"],
     "ES": ["carrefour.es", "mercadona.es", "dia.es", "alcampo.es"],
-    "SE": ["ica.se", "coop.se", "willys.se", "hemkop.se"],
-    "NO": ["oda.com", "meny.no", "spar.no"],
     "PL": ["carrefour.pl", "auchan.pl", "biedronka.pl"],
     "PT": ["continente.pt", "auchan.pt", "pingo-doce.pt"],
 }
@@ -61,7 +59,7 @@ GOLDEN_SITES = {
 CURRENCIES = {
     "FR": "EUR", "NL": "EUR", "BE": "EUR", "DE": "EUR", "IT": "EUR",
     "ES": "EUR", "PT": "EUR",
-    "UK": "GBP", "DK": "DKK", "SE": "SEK", "NO": "NOK", "PL": "PLN",
+    "UK": "GBP", "DK": "DKK", "PL": "PLN",
 }
 
 
@@ -118,6 +116,17 @@ PHASE 3 — NICHE / CLEARANCE / D2C:
 Search for the EAN and/or LOCKED product name on specialist retailers, brand D2C sites, clearance grocers in {market_upper}.
 Flag appropriately as [Niche], [Clearance], or [D2C].
 
+PHASE 4 — GLOBAL CROSS-BORDER SEARCH (always run this phase after Phases 1-3):
+Search globally for LOCKED_BRAND + LOCKED_NAME + LOCKED_SIZE with no market restriction.
+Include international retailers across all countries: Carrefour, Albert Heijn, Walmart, Costco, Metro Cash & Carry, Faire, Ankorstore, and the brand's own D2C site globally.
+For each result found:
+  - Record the actual country where the price was found in the market field (e.g. "DE", "FR", "NL", "UK") — not {market_upper}
+  - Convert the price to {currency} (the user's selected market currency) using current exchange rates
+  - Flag all Phase 4 results as [Cross-border]
+  - Apply all standard matching rules (Rule A and Rule B still apply)
+  - Apply the BLOCKED SOURCES rule (no Amazon or eBay)
+Do NOT duplicate results already found in Phases 1-3 from the same retailer.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 MATCHING RULES — apply to EVERY result before including it
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -167,7 +176,7 @@ Return ONLY a valid JSON object. NO markdown, NO code blocks, NO explanation bef
       "rsv_incl_vat": "numeric price as string e.g. 2.00, or empty string if promo-only",
       "vat_info": "incl. VAT (rate shown: X%)" or "incl. VAT (rate not stated)",
       "promo_price": "promo price as string, or empty string",
-      "price_type_flag": "Regular" or "Promo-only" or "Non-comparable" or "[Name Match Only]" or "[Clearance]" or "[D2C]" or "[Niche]" or "[Niche] [Name Match Only]",
+      "price_type_flag": "Regular" or "Promo-only" or "Non-comparable" or "[Name Match Only]" or "[Clearance]" or "[D2C]" or "[Niche]" or "[Niche] [Name Match Only]" or "[Cross-border]" or "[Cross-border] [Name Match Only]",
       "pack_format": "e.g. 150g",
       "per_unit_rsv": "per-unit price as string, or Non-comparable",
       "source_url": "full URL where price is visible"
