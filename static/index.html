@@ -578,6 +578,7 @@ function renderSummaryTable(data, el) {
     <div class="table-wrap"><table class="stable">
       <thead><tr>
         <th>EAN</th>
+        <th>Trade Unit EAN</th>
         <th>Product Name</th>
         <th>Avg RSV — Standard Retail</th>
         <th>Avg RSV — Total Market</th>
@@ -612,6 +613,7 @@ function renderSummaryTable(data, el) {
 
     html += `<tr>
       <td class="mono" style="font-size:11.5px;">${esc(ean)}</td>
+      <td class="mono" style="font-size:11.5px;color:var(--text-muted);">${esc(md.trade_unit_ean || '—')}</td>
       <td>${esc(productName)}</td>
       <td>${stdRsv}</td>
       <td>${totRsv}</td>
@@ -650,7 +652,8 @@ function renderConsolidatedTable(data, el) {
         ean,
         brand: md.brand || '',
         name: md.product_name || '',
-        rows: prices.map(p => ({ ean, brand: md.brand || '', name: md.product_name || '', ...p }))
+        trade_unit_ean: md.trade_unit_ean || '',
+        rows: prices.map(p => ({ ean, brand: md.brand || '', name: md.product_name || '', trade_unit_ean: md.trade_unit_ean || '', ...p }))
       });
     }
   }
@@ -664,6 +667,7 @@ function renderConsolidatedTable(data, el) {
   html += `<div class="table-wrap"><table class="ptable">`;
   html += `<thead><tr>
     <th>EAN</th>
+    <th>Trade Unit EAN</th>
     <th>Brand</th>
     <th>Product Name</th>
     <th>Source Name</th>
@@ -684,6 +688,7 @@ function renderConsolidatedTable(data, el) {
     for (const r of group.rows) {
       html += `<tr>
         <td class="mono">${esc(r.ean)}</td>
+        <td class="mono" style="color:var(--text-muted);font-size:11.5px;">${esc(r.trade_unit_ean || '—')}</td>
         <td>${esc(r.brand)}</td>
         <td>${esc(r.name)}</td>
         <td>${esc(r.vendor_name || '-')}</td>
@@ -713,7 +718,7 @@ function renderConsolidatedTable(data, el) {
         avgInner += `<div class="avg-val-pair"><span>Total Market</span><strong>${currSymbol}${avg.total_avg}</strong></div>`;
       }
       avgInner += `</div>`;
-      html += `<tr class="avg-row"><td colspan="14">${avgInner}</td></tr>`;
+      html += `<tr class="avg-row"><td colspan="15">${avgInner}</td></tr>`;
     }
   }
 
@@ -723,12 +728,12 @@ function renderConsolidatedTable(data, el) {
       <td class="mono">${esc(nd.ean)}</td>
       <td>${esc(nd.brand)}</td>
       <td>${esc(nd.name)}</td>
-      <td colspan="11" style="color:var(--text-muted);font-style:italic;">${esc(nd.reason)}</td>
+      <td colspan="12" style="color:var(--text-muted);font-style:italic;">${esc(nd.reason)}</td>
     </tr>`;
   }
 
   if (groupedRows.length === 0 && noDataEans.length === 0) {
-    html += `<tr><td colspan="14" style="text-align:center;color:var(--text-muted);padding:24px;">No results</td></tr>`;
+    html += `<tr><td colspan="15" style="text-align:center;color:var(--text-muted);padding:24px;">No results</td></tr>`;
   }
 
   html += `</tbody></table></div>`;
@@ -739,7 +744,7 @@ function renderConsolidatedTable(data, el) {
 function exportCSV() {
   if (!lastData) return;
   const results = lastData.results || [];
-  const headers = ['EAN','Brand','Product Name','Source Name','Market','Currency',
+  const headers = ['EAN','Trade Unit EAN','Brand','Product Name','Source Name','Market','Currency',
     'RSV (Retail Selling Value)','VAT Info','Promo Price','Source Confidence','Price Type',
     'Pack Format','Calculated per 100g/ml RSV','Source Website URL'];
 
@@ -748,11 +753,11 @@ function exportCSV() {
     const md = result.master_data || {};
     const prices = result.prices || [];
     if (prices.length === 0) {
-      rows.push([result.ean, md.brand||'', md.product_name||'', 'No data found','','','','','','','','','',''].map(csvEsc).join(','));
+      rows.push([result.ean, md.trade_unit_ean||'', md.brand||'', md.product_name||'', 'No data found','','','','','','','','','',''].map(csvEsc).join(','));
     } else {
       for (const p of prices) {
         rows.push([
-          result.ean, md.brand||'', md.product_name||'',
+          result.ean, md.trade_unit_ean||'', md.brand||'', md.product_name||'',
           p.vendor_name||'', p.market||'', p.currency||'',
           p.rsv_incl_vat||'', p.vat_info||'', p.promo_price||'',
           getConfidenceLabel(p.price_type_flag||''), getPriceTypeLabel(p.price_type_flag||''),
