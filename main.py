@@ -357,7 +357,7 @@ async def call_gemini_for_ean(ean: str, market: str) -> dict:
     """Call Gemini with retries, trying REST API first (more reliable for grounding)."""
     empty_result = {
         "ean": ean, "status": "error",
-        "prices": [], "master_data": {"brand": "", "product_name": "", "pack_format", "trade_unit_ean": ""}
+        "prices": [], "master_data": {"brand": "", "product_name": "", "pack_format": "", "trade_unit_ean": ""}
     }
 
     if not GEMINI_API_KEY:
