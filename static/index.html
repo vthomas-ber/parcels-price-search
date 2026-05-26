@@ -337,7 +337,7 @@ select option { background: var(--surface-2); }
           </div>
           <div class="legend-item">
             <span class="flag flag-clearance">Others</span>
-            <p><strong>Clearance retailer</strong> — discount or end-of-line outlet. Price may not reflect standard retail.</p>
+            <p><strong>Clearance, marketplace, or cross-border</strong> — discount/end-of-line outlet, third-party marketplace, or a price found outside the selected market and converted to the selected market currency.</p>
           </div>
         </div>
         <h4 style="margin-top:14px;">Price Type</h4>
@@ -397,8 +397,6 @@ select option { background: var(--surface-2); }
           <option value="ES">ES — EUR</option>
           <option value="PT">PT — EUR</option>
           <option value="DK">DK — DKK</option>
-          <option value="SE">SE — SEK</option>
-          <option value="NO">NO — NOK</option>
           <option value="PL">PL — PLN</option>
         </select>
       </div>
@@ -791,7 +789,7 @@ function shortenUrl(url) {
 function getConfidenceLabel(flag) {
   if (!flag) return '-';
   const f = flag.toLowerCase();
-  if (f.includes('clearance')) return 'Others';
+  if (f.includes('clearance') || f.includes('marketplace') || f.includes('cross-border')) return 'Others';
   return 'Trusted';
 }
 function getConfidenceClass(flag) {
