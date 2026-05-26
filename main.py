@@ -121,7 +121,7 @@ Flag appropriately as [Niche], [Clearance], or [D2C].
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 MATCHING RULES — apply to EVERY result before including it
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Rule A — Explicit EAN: The exact EAN {ean} is visible on the retailer page or search snippet.
+Rule A — Explicit EAN: The exact EAN {ean} AND the price must both be visible in the same search snippet or on the same product page. If the EAN appears on a different page from where the price is shown, Rule A is NOT satisfied.
 Rule B — Double Match: If EAN not visible, ALL THREE must match the LOCKED identity exactly:
   1. Brand = LOCKED_BRAND
   2. Pack size = LOCKED_SIZE
@@ -130,6 +130,7 @@ Rule B — Double Match: If EAN not visible, ALL THREE must match the LOCKED ide
 DISCARD any result that fails both Rule A and Rule B.
 DISCARD any result where the product name or brand does not match LOCKED_BRAND / LOCKED_NAME — even if the price seems plausible.
 Results matched by name only (not EAN) must be flagged [Name Match Only].
+source_url MUST be a direct product page URL. Do NOT include search results pages, category pages, or homepages as source_url. If only a search results URL is available, leave source_url as an empty string.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PRICE RULES
