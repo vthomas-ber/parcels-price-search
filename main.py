@@ -131,6 +131,7 @@ DISCARD any result that fails both Rule A and Rule B.
 DISCARD any result where the product name or brand does not match LOCKED_BRAND / LOCKED_NAME — even if the price seems plausible.
 Results matched by name only (not EAN) must be flagged [Name Match Only].
 source_url MUST be a direct product page URL. Do NOT include search results pages, category pages, or homepages as source_url. If only a search results URL is available, leave source_url as an empty string.
+BLOCKED SOURCES: Do NOT include any results from Amazon (any domain: amazon.co.uk, amazon.de, amazon.fr, amazon.com, etc.) or eBay (any domain: ebay.co.uk, ebay.de, ebay.com, etc.). Discard these results entirely regardless of price or match quality.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PRICE RULES
