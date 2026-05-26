@@ -45,7 +45,7 @@ class ScrapeRequest(BaseModel):
 # --- Golden Website Registry ---
 GOLDEN_SITES = {
     "FR": ["carrefour.fr", "auchan.fr", "coursesu.com", "intermarche.com", "monoprix.fr", "franprix.fr"],
-    "UK": ["tesco.com", "sainsburys.co.uk", "asda.com", "morrisons.com", "iceland.co.uk", "waitrose.com"],
+    "UK": ["tesco.com", "sainsburys.co.uk", "asda.com", "morrisons.com", "iceland.co.uk", "waitrose.com", "trolley.co.uk"],
     "NL": ["ah.nl", "jumbo.com", "plus.nl", "dirk.nl", "vomar.nl"],
     "BE": ["delhaize.be", "colruyt.be", "carrefour.be", "ah.be"],
     "DE": ["rewe.de", "edeka.de", "kaufland.de", "dm.de", "rossmann.de"],
@@ -91,6 +91,7 @@ From these searches, extract and lock in:
   LOCKED_BRAND = exact brand name
   LOCKED_NAME  = exact product name / variant
   LOCKED_SIZE  = exact pack size / weight / volume
+  LOCKED_TRADE_EAN  = trade unit / case EAN (GTIN-14 or outer barcode) if listed on any database, otherwise empty string
 
 CRITICAL: If two or more of these sources agree on the same product identity, that identity is confirmed.
 If sources conflict or return no results, set ean_valid = false and return status "no_data" immediately — do NOT proceed to price searches.
@@ -151,6 +152,7 @@ Return ONLY a valid JSON object. NO markdown, NO code blocks, NO explanation bef
     "brand": "LOCKED_BRAND or empty string",
     "product_name": "LOCKED_NAME or empty string",
     "pack_format": "LOCKED_SIZE or empty string"
+    "trade_unit_ean": "LOCKED_TRADE_EAN or empty string"
   }},
   "status": "found" or "no_data",
   "ean_valid": true or false,
@@ -355,7 +357,7 @@ async def call_gemini_for_ean(ean: str, market: str) -> dict:
     """Call Gemini with retries, trying REST API first (more reliable for grounding)."""
     empty_result = {
         "ean": ean, "status": "error",
-        "prices": [], "master_data": {"brand": "", "product_name": "", "pack_format": ""}
+        "prices": [], "master_data": {"brand": "", "product_name": "", "pack_format", "trade_unit_ean": ""}
     }
 
     if not GEMINI_API_KEY:
