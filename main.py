@@ -40,7 +40,7 @@ async def read_index():
 class ScrapeRequest(BaseModel):
     market: str
     eans: list[str]
-
+    product_names: dict[str, str] = {}  #EAN -> user-supplied product name, optional
 
 # --- Golden Website Registry ---
 GOLDEN_SITES = {
@@ -63,7 +63,7 @@ CURRENCIES = {
 }
 
 
-def build_scrape_prompt(ean: str, market: str) -> str:
+def build_scrape_prompt(ean: str, market: str, user_name: str = "") -> str:
     """Build the prompt encoding the full phased search logic from the gem spec."""
     market_upper = market.upper()
     golden = GOLDEN_SITES.get(market_upper, [])
@@ -71,13 +71,21 @@ def build_scrape_prompt(ean: str, market: str) -> str:
     currency = CURRENCIES.get(market_upper, "unknown")
     site_queries = " OR ".join([f"site:{s}" for s in golden])
 
+    user_name_block = ""
+    if user_name:
+        user_name_block = f"""
+USER-SUPPLIED PRODUCT NAME: "{user_name}"
+The user has provided this product name for EAN {ean}. Use it as LOCKED_NAME regardless of what databases return.
+Use the databases only to confirm LOCKED_BRAND and LOCKED_SIZE. If the database name differs from the user-supplied name, the user-supplied name takes priority — this accounts for regional naming and language differences.
+"""
+
     return f"""You are a precision price-scraping agent. Your task is to find current retail prices for EAN barcode {ean} in market {market_upper} (currency: {currency}).
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 STEP 0 — MANDATORY IDENTITY LOCK (do this FIRST, before any price search)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Before searching for prices, you MUST establish what product this EAN belongs to.
-
+{user_name_block}
 Search for "{ean}" on ALL of these sources:
 - openfoodfacts.org
 - barcodelookup.com
@@ -86,13 +94,13 @@ Search for "{ean}" on ALL of these sources:
 - upcitemdb.com
 
 From these searches, extract and lock in:
-  LOCKED_BRAND = exact brand name
-  LOCKED_NAME  = exact product name / variant
-  LOCKED_SIZE  = exact pack size / weight / volume
-  LOCKED_TRADE_EAN  = trade unit / case EAN (GTIN-14 or outer barcode) if listed on any database, otherwise empty string
+  LOCKED_BRAND = exact brand name (from databases)
+  LOCKED_NAME  = user-supplied name if provided above, otherwise exact product name from databases
+  LOCKED_SIZE  = exact pack size / weight / volume (from databases)
 
 CRITICAL: If two or more of these sources agree on the same product identity, that identity is confirmed.
-If sources conflict or return no results, set ean_valid = false and return status "no_data" immediately — do NOT proceed to price searches.
+If sources conflict or return no results but a user-supplied name was provided, use the user-supplied name and proceed.
+If no user name was provided and sources conflict or return no results, set ean_valid = false and return status "no_data" immediately.
 
 A WRONG PRODUCT IS A CRITICAL FAILURE. Returning no_data is always preferable to returning prices for the wrong product.
 You must be able to answer: "I have confirmed from an EAN database that EAN {ean} = [LOCKED_BRAND] [LOCKED_NAME] [LOCKED_SIZE]" before continuing.
@@ -364,7 +372,7 @@ async def call_gemini_sdk(ean: str, market: str, prompt: str) -> dict:
     }
 
 
-async def call_gemini_for_ean(ean: str, market: str) -> dict:
+async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dict:
     """Call Gemini with retries, trying REST API first (more reliable for grounding)."""
     empty_result = {
         "ean": ean, "status": "error",
@@ -375,8 +383,8 @@ async def call_gemini_for_ean(ean: str, market: str) -> dict:
         empty_result["error"] = "GEMINI_API_KEY not configured"
         return empty_result
 
-    prompt = build_scrape_prompt(ean, market)
-
+    prompt = build_scrape_prompt(ean, market, user_name)
+    
     # Try REST API first (most reliable), then SDK as fallback
     methods = [
         ("REST", lambda: call_gemini_rest(ean, market, prompt)),
@@ -482,9 +490,10 @@ async def run_scraper(request: ScrapeRequest):
 
     async def limited_call(ean):
         async with semaphore:
-            return await call_gemini_for_ean(ean, market)
+            user_name = request.product_names.get(ean, "")
+            return await call_gemini_for_ean(ean, market, user_name)
 
-    tasks = [limited_call(ean) for ean in eans]
+    tasks = [limited_call(ean) for ean in eans]    
     results = await asyncio.gather(*tasks)
 
     averages = compute_averages(results)
