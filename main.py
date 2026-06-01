@@ -148,8 +148,8 @@ DISCARD any result that fails both Rule A and Rule B.
 DISCARD any result where the product name or brand does not match LOCKED_BRAND / LOCKED_NAME — even if the price seems plausible.
 Results matched by name only (not EAN) must be flagged [Name Match Only].
 source_url MUST be a direct product page URL. Do NOT include search results pages, category pages, or homepages as source_url. If only a search results URL is available, leave source_url as an empty string.
+The product name, price, and source_url must all come from the same page. Do not combine a product name from one search result with a URL or price from a different search result.
 BLOCKED SOURCES: Do NOT include any results from Amazon (any domain: amazon.co.uk, amazon.de, amazon.fr, amazon.com, etc.) or eBay (any domain: ebay.co.uk, ebay.de, ebay.com, etc.). Discard these results entirely regardless of price or match quality.
-
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PRICE RULES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -170,7 +170,7 @@ Return ONLY a valid JSON object. NO markdown, NO code blocks, NO explanation bef
   "master_data": {{
     "brand": "LOCKED_BRAND or empty string",
     "product_name": "LOCKED_NAME or empty string",
-    "pack_format": "LOCKED_SIZE or empty string"
+    "pack_format": "LOCKED_SIZE or empty string",
     "trade_unit_ean": "LOCKED_TRADE_EAN or empty string"
   }},
   "status": "found" or "no_data",
@@ -371,6 +371,22 @@ async def call_gemini_sdk(ean: str, market: str, prompt: str) -> dict:
         "grounding_urls": grounding_urls
     }
 
+async def validate_prices_urls(prices: list[dict]) -> list[dict]:
+    """Remove price entries with confirmed dead URLs."""
+    async with httpx.AsyncClient() as client:
+        async def check(p):
+            url = p.get("source_url", "")
+            if not url:
+                return p
+            try:
+                r = await client.head(url, timeout=5, follow_redirects=True)
+                if r.status_code == 404:
+                    return None
+                return p
+            except:
+                return p
+        results = await asyncio.gather(*[check(p) for p in prices])
+        return [p for p in results if p is not None]
 
 async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dict:
     """Call Gemini with retries, trying REST API first (more reliable for grounding)."""
@@ -412,6 +428,10 @@ async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dic
                             if vendor and vendor in url.lower():
                                 price_entry["source_url"] = url
                                 break
+
+            # Validate URLs — remove confirmed dead links
+            if result.get("prices"):
+                result["prices"] = await validate_prices_urls(result["prices"])
 
             price_count = len(result.get("prices", []))
             logger.info(f"[{ean}] ✅ {method_name}: status={result.get('status')}, prices={price_count}")
@@ -458,6 +478,18 @@ def compute_averages(all_results: list[dict]) -> dict:
             if flag not in ("[Clearance]", "[D2C]"):
                 standard_prices.append(val)
                 
+        def remove_outliers(values):
+            if len(values) < 4:
+                return values
+            s = sorted(values)
+            q1 = s[len(s) // 4]
+            q3 = s[3 * len(s) // 4]
+            iqr = q3 - q1
+            return [v for v in s if q1 - 1.5 * iqr <= v <= q3 + 1.5 * iqr]
+
+        standard_prices = remove_outliers(standard_prices)
+        all_valid_prices = remove_outliers(all_valid_prices)
+
         std_avg = round(sum(standard_prices) / len(standard_prices), 2) if standard_prices else None
         total_avg = round(sum(all_valid_prices) / len(all_valid_prices), 2) if all_valid_prices else None
 
