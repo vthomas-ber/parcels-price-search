@@ -112,52 +112,179 @@ async def lookup_ean_search(ean: str, client: httpx.AsyncClient) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# SerpAPI pre-search
+# SerpAPI — full phased URL discovery
 # ---------------------------------------------------------------------------
-async def serp_find_retailer_urls(
+
+BLOCKED_DOMAINS = ["amazon.", "ebay.", "google.", "bing.", "youtube.", "facebook.", "instagram."]
+
+GL_MAP = {
+    "UK": "uk", "FR": "fr", "DE_AT": "de", "NL": "nl",
+    "BE": "be", "IT": "it", "ES": "es", "PL": "pl", "DK": "dk",
+}
+
+
+async def _serp_query(query: str, gl: str, client: httpx.AsyncClient, ean: str, num: int = 10) -> list:
+    """Single SerpAPI query. Returns list of (url, snippet, title) tuples."""
+    try:
+        params = {"q": query, "gl": gl, "api_key": SERP_API_KEY, "num": num}
+        res = await client.get("https://serpapi.com/search", params=params, timeout=15.0)
+        if res.status_code == 200:
+            data = res.json()
+            results = []
+            for r in data.get("organic_results", []):
+                url = r.get("link", "")
+                if url and not any(b in url for b in BLOCKED_DOMAINS):
+                    results.append({
+                        "url": url,
+                        "title": r.get("title", ""),
+                        "snippet": r.get("snippet", ""),
+                    })
+            return results
+    except Exception as e:
+        logger.warning(f"[{ean}] SerpAPI query failed '{query[:60]}': {e}")
+    return []
+
+
+async def serp_discover_urls(
     ean: str, market: str, product_name: str, client: httpx.AsyncClient
-) -> list:
-    """Use SerpAPI to find live retailer URLs for this EAN."""
+) -> dict:
+    """
+    Full phased SerpAPI URL discovery.
+    Returns dict with keys: phase1, phase2, phase3, phase4
+    Each value is a list of {url, title, snippet} dicts — deduplicated within phase,
+    cross-phase duplicates removed (earlier phase wins).
+    """
     if not SERP_API_KEY:
-        return []
+        return {"phase1": [], "phase2": [], "phase3": [], "phase4": []}
 
     market_upper = market.upper()
     golden = GOLDEN_SITES.get(market_upper, [])
-    gl_map = {
-        "UK": "uk", "FR": "fr", "DE_AT": "de", "NL": "nl",
-        "BE": "be", "IT": "it", "ES": "es", "PL": "pl", "DK": "dk",
-    }
-    gl = gl_map.get(market_upper, "us")
+    gl = GL_MAP.get(market_upper, "us")
+    local_set = LOCAL_MARKETS.get(market_upper, {market_upper})
 
-    urls = []
-    seen = set()
+    seen_urls = set()
 
-    async def serp_search(query: str):
-        try:
-            params = {"q": query, "gl": gl, "api_key": SERP_API_KEY, "num": 10}
-            res = await client.get("https://serpapi.com/search", params=params, timeout=15.0)
-            if res.status_code == 200:
-                data = res.json()
-                for result in data.get("organic_results", []):
-                    url = result.get("link", "")
-                    if url and url not in seen:
-                        if not any(b in url for b in ["amazon.", "ebay.", "google.", "bing."]):
-                            seen.add(url)
-                            urls.append(url)
-        except Exception as e:
-            logger.warning(f"[{ean}] SerpAPI failed for '{query}': {e}")
+    def dedup(results: list) -> list:
+        out = []
+        for r in results:
+            if r["url"] not in seen_urls:
+                seen_urls.add(r["url"])
+                out.append(r)
+        return out
 
+    # --- PHASE 1: per-golden-site EAN search (one query per site) ---
+    phase1_tasks = []
+    for site in golden:
+        phase1_tasks.append(_serp_query(f'site:{site} "{ean}"', gl, client, ean))
+    # Also one combined query
     if golden:
-        site_q = " OR ".join([f"site:{s}" for s in golden[:6]])
-        await serp_search(f"({site_q}) {ean}")
+        combined = " OR ".join([f"site:{s}" for s in golden])
+        phase1_tasks.append(_serp_query(f'({combined}) "{ean}"', gl, client, ean))
 
-    await serp_search(ean)
+    phase1_raw = []
+    for batch in await asyncio.gather(*phase1_tasks):
+        phase1_raw.extend(batch)
+    phase1 = dedup(phase1_raw)
 
+    # --- PHASE 2: extended national retailers ---
+    phase2_tasks = [
+        _serp_query(f'"{ean}"', gl, client, ean, num=10),
+    ]
     if product_name:
-        await serp_search(f"{product_name} buy price")
+        phase2_tasks.append(_serp_query(f'"{product_name}" price', gl, client, ean, num=10))
+    phase2_raw = []
+    for batch in await asyncio.gather(*phase2_tasks):
+        phase2_raw.extend(batch)
+    phase2 = dedup(phase2_raw)
 
-    logger.info(f"[{ean}] SerpAPI found {len(urls)} retailer URLs")
-    return urls[:20]
+    # --- PHASE 3: niche / D2C / clearance ---
+    phase3_tasks = []
+    if product_name:
+        phase3_tasks.append(_serp_query(f'"{product_name}" buy online', gl, client, ean, num=10))
+        phase3_tasks.append(_serp_query(f'"{ean}" OR "{product_name}" specialist retailer', gl, client, ean, num=10))
+    phase3_raw = []
+    for batch in await asyncio.gather(*phase3_tasks):
+        phase3_raw.extend(batch)
+    phase3 = dedup(phase3_raw)
+
+    # --- PHASE 4: global cross-border (no gl restriction) ---
+    phase4_tasks = [
+        _serp_query(f'"{ean}"', "us", client, ean, num=10),  # global
+    ]
+    if product_name:
+        phase4_tasks.append(_serp_query(f'"{product_name}" price buy', "us", client, ean, num=10))
+    phase4_raw = []
+    for batch in await asyncio.gather(*phase4_tasks):
+        phase4_raw.extend(batch)
+    # For phase 4, exclude local market URLs already found
+    phase4 = []
+    for r in phase4_raw:
+        if r["url"] not in seen_urls:
+            # Only include if it looks like it's from a different market
+            is_local = any(
+                local_domain_fragment in r["url"]
+                for local_domain_fragment in _local_domain_fragments(local_set)
+            )
+            if not is_local:
+                seen_urls.add(r["url"])
+                phase4.append(r)
+
+    total = len(phase1) + len(phase2) + len(phase3) + len(phase4)
+    logger.info(f"[{ean}] SerpAPI discovered {total} URLs: P1={len(phase1)} P2={len(phase2)} P3={len(phase3)} P4={len(phase4)}")
+
+    return {"phase1": phase1, "phase2": phase2, "phase3": phase3, "phase4": phase4}
+
+
+def _local_domain_fragments(local_set: set) -> list:
+    """Return domain fragments that suggest a URL is from a local market."""
+    fragments = []
+    tld_map = {"UK": [".co.uk", ".uk"], "DE": [".de"], "AT": [".at"], "FR": [".fr"],
+               "NL": [".nl"], "BE": [".be"], "IT": [".it"], "ES": [".es"],
+               "PL": [".pl"], "DK": [".dk"]}
+    for market in local_set:
+        fragments.extend(tld_map.get(market.upper(), []))
+    return fragments
+
+
+async def serp_recover_url(
+    vendor_name: str, product_name: str, ean: str,
+    market: str, client: httpx.AsyncClient
+) -> str:
+    """
+    Post-processing: try to recover a live URL for a price row that has no valid URL.
+    Returns a URL string or empty string.
+    """
+    if not SERP_API_KEY or not vendor_name:
+        return ""
+
+    gl = GL_MAP.get(market.upper(), "us")
+
+    # Try vendor + EAN first, then vendor + product name
+    queries = [
+        f'site:{_vendor_to_domain(vendor_name)} "{ean}"',
+        f'site:{_vendor_to_domain(vendor_name)} "{product_name}"' if product_name else "",
+        f'"{vendor_name}" "{ean}" price',
+    ]
+
+    for query in queries:
+        if not query:
+            continue
+        results = await _serp_query(query, gl, client, ean, num=3)
+        if results:
+            logger.info(f"[{ean}] Recovered URL for {vendor_name}: {results[0]['url']}")
+            return results[0]["url"]
+
+    return ""
+
+
+def _vendor_to_domain(vendor_name: str) -> str:
+    """Best-effort guess at a vendor's domain from their display name."""
+    # Strip common suffixes like "(Out of stock)"
+    name = vendor_name.lower().split("(")[0].strip()
+    # Remove spaces and common words
+    name = name.replace(" ", "").replace("'", "").replace("&", "and")
+    # Return as-is — SerpAPI will fuzzy-match well enough
+    return name
 
 
 # ---------------------------------------------------------------------------
@@ -165,7 +292,7 @@ async def serp_find_retailer_urls(
 # ---------------------------------------------------------------------------
 def build_scrape_prompt(
     ean: str, market: str, user_name: str = "",
-    ean_identity: dict = None, serp_urls: list = None
+    ean_identity: dict = None, serp_phase_urls: dict = None
 ) -> str:
     market_upper = market.upper()
     golden = GOLDEN_SITES.get(market_upper, [])
@@ -196,12 +323,28 @@ If the database name differs from the user-supplied name, the user-supplied name
 """
 
     serp_block = ""
-    if serp_urls:
-        url_list = "\n".join([f"  - {u}" for u in serp_urls[:20]])
+    if serp_phase_urls:
+        def fmt_urls(phase_list):
+            return "\n".join(f"  - {r['url']}  [{r['title'][:60]}]" for r in phase_list[:15]) if phase_list else "  (none found)"
+
         serp_block = f"""
-LIVE RETAILER URLS (found via real-time search — prioritise these for price extraction):
-{url_list}
-Visit these pages to extract prices. These are live URLs more likely to be valid than cached snippets.
+LIVE RETAILER URLS FROM REAL-TIME SEARCH — use these as your primary source for price extraction.
+These are fresh URLs from Google's current index. Visit each one to extract prices.
+DO NOT fabricate prices — only record prices you find on these pages.
+
+Phase 1 — Golden retailer pages:
+{fmt_urls(serp_phase_urls.get('phase1', []))}
+
+Phase 2 — Extended national retailer pages:
+{fmt_urls(serp_phase_urls.get('phase2', []))}
+
+Phase 3 — Niche / D2C / specialist pages:
+{fmt_urls(serp_phase_urls.get('phase3', []))}
+
+Phase 4 — Cross-border / global pages (record original currency and country):
+{fmt_urls(serp_phase_urls.get('phase4', []))}
+
+For each URL above: visit it, confirm the product matches LOCKED identity, extract the price if present.
 """
 
     return f"""You are a precision price-scraping agent. Your task is to find current retail prices for EAN barcode {ean} in market {market_label} (currency: {currency}).
@@ -430,19 +573,6 @@ async def call_gemini_sdk(ean: str, market: str, prompt: str) -> dict:
     return {"text": response_text, "grounding_urls": grounding_urls}
 
 
-async def validate_prices_urls(prices: list) -> list:
-    async with httpx.AsyncClient() as client:
-        async def check(p):
-            url = p.get("source_url", "")
-            if not url:
-                return p
-            try:
-                r = await client.head(url, timeout=5, follow_redirects=True)
-                return None if r.status_code == 404 else p
-            except:
-                return p
-        results = await asyncio.gather(*[check(p) for p in prices])
-        return [p for p in results if p is not None]
 
 
 async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dict:
@@ -454,15 +584,27 @@ async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dic
         empty_result["error"] = "GEMINI_API_KEY not configured"
         return empty_result
 
-    # Step 0a: EAN-Search identity lookup + Step 0b: SerpAPI URL pre-search
+    # Step 0a: EAN-Search identity lookup
+    # Step 0b: SerpAPI phased URL discovery — all queries run in parallel
     ean_identity = {}
-    serp_urls = []
-    async with httpx.AsyncClient() as client:
-        ean_identity = await lookup_ean_search(ean, client)
-        search_name = user_name or ean_identity.get("name", "")
-        serp_urls = await serp_find_retailer_urls(ean, market, search_name, client)
+    serp_phase_urls = {"phase1": [], "phase2": [], "phase3": [], "phase4": []}
 
-    prompt = build_scrape_prompt(ean, market, user_name, ean_identity, serp_urls)
+    async with httpx.AsyncClient() as client:
+        search_name = user_name
+        # Run EAN-Search first to get product name for better SerpAPI queries
+        ean_identity = await lookup_ean_search(ean, client)
+        if not search_name:
+            search_name = ean_identity.get("name", "")
+
+        # Full phased SerpAPI discovery
+        serp_phase_urls = await serp_discover_urls(ean, market, search_name, client)
+
+    prompt = build_scrape_prompt(ean, market, user_name, ean_identity, serp_phase_urls)
+
+    # Flatten all SerpAPI URLs for enrichment fallback
+    all_serp_urls = [
+        r["url"] for phase in serp_phase_urls.values() for r in phase
+    ]
 
     methods = [("REST", lambda: call_gemini_rest(ean, market, prompt))]
     if HAS_SDK:
@@ -478,9 +620,12 @@ async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dic
             result = parse_gemini_json(response_text)
             result["ean"] = ean
 
-            # Enrich missing source URLs from grounding + SerpAPI
-            all_candidate_urls = grounding_urls + serp_urls
-            if all_candidate_urls and result.get("prices"):
+            md = result.get("master_data", {})
+            product_name = md.get("product_name", "") or search_name
+
+            # Step 1: Enrich missing source URLs from SerpAPI + grounding
+            all_candidate_urls = all_serp_urls + grounding_urls
+            if result.get("prices"):
                 for price_entry in result["prices"]:
                     if not price_entry.get("source_url"):
                         vendor = (price_entry.get("vendor_name", "") or "").lower().split()
@@ -490,11 +635,28 @@ async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dic
                                 price_entry["source_url"] = url
                                 break
 
-            # Validate URLs
+            # Step 2: For rows still missing a URL, run targeted SerpAPI recovery
             if result.get("prices"):
-                result["prices"] = await validate_prices_urls(result["prices"])
+                async with httpx.AsyncClient() as client:
+                    recovery_tasks = []
+                    rows_needing_recovery = []
+                    for price_entry in result["prices"]:
+                        if not price_entry.get("source_url"):
+                            rows_needing_recovery.append(price_entry)
+                            recovery_tasks.append(
+                                serp_recover_url(
+                                    price_entry.get("vendor_name", ""),
+                                    product_name, ean, market, client
+                                )
+                            )
+                    if recovery_tasks:
+                        recovered = await asyncio.gather(*recovery_tasks)
+                        for price_entry, recovered_url in zip(rows_needing_recovery, recovered):
+                            if recovered_url:
+                                price_entry["source_url"] = recovered_url
+                                logger.info(f"[{ean}] URL recovered for {price_entry.get('vendor_name')}")
 
-            # Sort cross-border to end
+            # Step 3: Sort cross-border to end
             if result.get("prices"):
                 non_cb = [p for p in result["prices"] if "[Cross-border]" not in p.get("price_type_flag", "")]
                 cb = [p for p in result["prices"] if "[Cross-border]" in p.get("price_type_flag", "")]
