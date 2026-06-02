@@ -515,8 +515,8 @@ async def run_scraper(request: ScrapeRequest):
     market = request.market.upper().strip()
     eans = [e.strip() for e in request.eans if e.strip()]
 
-    if len(eans) > 10:
-        raise HTTPException(status_code=400, detail="Max 10 EANs per request")
+    if len(eans) > 20:
+        raise HTTPException(status_code=400, detail="Max 20 EANs per request")
     if not eans:
         raise HTTPException(status_code=400, detail="No EANs provided")
     if market not in GOLDEN_SITES:
@@ -526,7 +526,7 @@ async def run_scraper(request: ScrapeRequest):
         )
 
     # Process EANs concurrently (max 3 at a time to respect rate limits)
-    semaphore = asyncio.Semaphore(3)
+    semaphore = asyncio.Semaphore(5)
 
     async def limited_call(ean):
         async with semaphore:
