@@ -467,9 +467,9 @@ async function runScraper() {
   });
 
   if (!eans.length) { statusMsg.textContent = 'Enter at least one EAN.'; return; }
-  if (eans.length > 10) { statusMsg.textContent = 'Max 10 EANs per request.'; return; }
+  if (eans.length > 20) { statusMsg.textContent = 'Max 20 EANs per request.'; return; }
   
-  const totalSecs = eans.length * 45;
+  const totalSecs = Math.ceil(eans.length / 5) * 45;
 
   btn.disabled = true;
   btn.classList.add('loading');
