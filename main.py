@@ -129,7 +129,9 @@ Search globally for LOCKED_BRAND + LOCKED_NAME + LOCKED_SIZE with no market rest
 Include international retailers across all countries: Carrefour, Albert Heijn, Walmart, Costco, Metro Cash & Carry, Faire, Ankorstore, and the brand's own D2C site globally.
 For each result found:
   - Record the actual country where the price was found in the market field (e.g. "DE", "FR", "NL", "UK") — not {market_upper}
-  - Convert the price to {currency} (the user's selected market currency) using current exchange rates
+  - Record the original local price as found, do NOT convert to {currency}
+  - Record the actual local currency in the currency field (e.g. "EUR", "GBP", "PLN", "DKK")
+  - Record the actual country where the price was found in the market field (e.g. "DE", "FR", "NL", "UK")
   - Flag all Phase 4 results as [Cross-border]
   - Apply all standard matching rules (Rule A and Rule B still apply)
   - Apply the BLOCKED SOURCES rule (no Amazon or eBay)
@@ -179,8 +181,8 @@ Return ONLY a valid JSON object. NO markdown, NO code blocks, NO explanation bef
   "prices": [
     {{
       "vendor_name": "Retailer Name (or 'Retailer Name (Out of stock)' if applicable)",
-      "market": "{market_upper}",
-      "currency": "{currency}",
+      "market": "for Phases 1-3 use {market_upper}, for Phase 4 use actual country found e.g. DE, FR, NL",
+      "currency": "for Phases 1-3 use {currency}, for Phase 4 use actual local currency e.g. EUR, GBP, PLN",
       "rsv_incl_vat": "numeric price as string e.g. 2.00, or empty string if promo-only",
       "vat_info": "incl. VAT (rate shown: X%)" or "incl. VAT (rate not stated)",
       "promo_price": "promo price as string, or empty string",
@@ -432,6 +434,12 @@ async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dic
             # Validate URLs — remove confirmed dead links
             if result.get("prices"):
                 result["prices"] = await validate_prices_urls(result["prices"])
+
+            # Sort cross-border results to end, preserving order within each group
+            if result.get("prices"):
+                non_cb = [p for p in result["prices"] if "[Cross-border]" not in p.get("price_type_flag", "")]
+                cb = [p for p in result["prices"] if "[Cross-border]" in p.get("price_type_flag", "")]
+                result["prices"] = non_cb + cb
 
             price_count = len(result.get("prices", []))
             logger.info(f"[{ean}] ✅ {method_name}: status={result.get('status')}, prices={price_count}")
