@@ -6,203 +6,79 @@
 <title>Global Price Scraper</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* ── Theme tokens ── */
 :root {
   color-scheme: dark;
-  --bg: #0c0f14;
-  --surface: #151921;
-  --surface-2: #1c2230;
-  --surface-3: #232a38;
-  --border: #2a3245;
-  --border-focus: #4a7cff;
-  --text: #e4e8f1;
-  --text-dim: #8892a8;
-  --text-muted: #5d6780;
-  --accent: #4a7cff;
-  --accent-glow: rgba(74,124,255,0.15);
-  --success: #34d399;
-  --success-bg: rgba(52,211,153,0.08);
-  --warn: #fbbf24;
-  --warn-bg: rgba(251,191,36,0.08);
-  --error: #f87171;
-  --error-bg: rgba(248,113,113,0.08);
-  --radius: 10px;
-  --mono: 'JetBrains Mono', monospace;
-  --sans: 'DM Sans', -apple-system, sans-serif;
+  --bg: #0c0f14; --surface: #151921; --surface-2: #1c2230; --surface-3: #232a38;
+  --border: #2a3245; --border-focus: #4a7cff; --text: #e4e8f1; --text-dim: #8892a8; --text-muted: #5d6780;
+  --accent: #4a7cff; --accent-glow: rgba(74,124,255,0.15);
+  --success: #34d399; --success-bg: rgba(52,211,153,0.08);
+  --warn: #fbbf24; --warn-bg: rgba(251,191,36,0.08);
+  --error: #f87171; --error-bg: rgba(248,113,113,0.08);
+  --radius: 10px; --mono: 'JetBrains Mono', monospace; --sans: 'DM Sans', -apple-system, sans-serif;
 }
-
-/* Light theme */
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f0f2f7;
-  --surface: #ffffff;
-  --surface-2: #f5f7fc;
-  --surface-3: #eaedf5;
-  --border: #d0d6e8;
-  --border-focus: #4a7cff;
-  --text: #1a2038;
-  --text-dim: #5d6b8a;
-  --text-muted: #9aa3bc;
-  --accent: #3a6cf0;
-  --accent-glow: rgba(74,124,255,0.12);
-  --success: #059669;
-  --success-bg: rgba(5,150,105,0.08);
-  --warn: #d97706;
-  --warn-bg: rgba(217,119,6,0.08);
-  --error: #dc2626;
-  --error-bg: rgba(220,38,38,0.08);
+  --bg: #f0f2f7; --surface: #ffffff; --surface-2: #f5f7fc; --surface-3: #eaedf5;
+  --border: #d0d6e8; --text: #1a2038; --text-dim: #5d6b8a; --text-muted: #9aa3bc;
+  --accent: #3a6cf0; --accent-glow: rgba(74,124,255,0.12);
+  --success: #059669; --success-bg: rgba(5,150,105,0.08);
+  --warn: #d97706; --warn-bg: rgba(217,119,6,0.08);
+  --error: #dc2626; --error-bg: rgba(220,38,38,0.08);
 }
-
 * { margin: 0; padding: 0; box-sizing: border-box; }
-body {
-  font-family: var(--sans); background: var(--bg);
-  color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased;
-  transition: background 0.2s, color 0.2s;
-}
+body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased; transition: background 0.2s, color 0.2s; }
 .container { max-width: 1440px; margin: 0 auto; padding: 40px 24px 80px; }
-
-/* Header */
 .header { margin-bottom: 36px; display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .header-left h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
 .header-left .sub { color: var(--text-dim); font-size: 14px; margin-top: 4px; }
-
-/* Theme switcher */
-.theme-switcher {
-  display: flex; gap: 4px; background: var(--surface-2);
-  border: 1px solid var(--border); border-radius: 8px; padding: 4px;
-}
-.theme-btn {
-  font-family: var(--sans); font-size: 11px; font-weight: 600;
-  padding: 5px 12px; border-radius: 5px; border: none; cursor: pointer;
-  color: var(--text-dim); background: transparent;
-  transition: all 0.15s;
-}
+.theme-switcher { display: flex; gap: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 4px; }
+.theme-btn { font-family: var(--sans); font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 5px; border: none; cursor: pointer; color: var(--text-dim); background: transparent; transition: all 0.15s; }
 .theme-btn:hover { color: var(--text); }
-.theme-btn.active {
-  background: var(--surface-3); color: var(--text);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.15);
-}
-
-/* Input card */
-.input-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 24px 28px; margin-bottom: 20px;
-}
+.theme-btn.active { background: var(--surface-3); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+.input-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px 28px; margin-bottom: 20px; }
 .input-row { display: flex; gap: 20px; align-items: flex-start; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field-market { width: 190px; flex-shrink: 0; }
 .field-eans { flex: 1; }
-.field label {
-  font-size: 11px; font-weight: 600; color: var(--text-dim);
-  text-transform: uppercase; letter-spacing: 0.6px;
-}
-select, textarea {
-  font-family: var(--mono); font-size: 13px; color: var(--text);
-  background: var(--surface-2); border: 1px solid var(--border);
-  border-radius: 8px; padding: 10px 12px; outline: none; transition: border-color 0.2s;
-}
-select:focus, textarea:focus {
-  border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-glow);
-}
+.field label { font-size: 11px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.6px; }
+select, textarea { font-family: var(--mono); font-size: 13px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; outline: none; transition: border-color 0.2s; }
+select:focus, textarea:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-glow); }
 textarea { resize: vertical; min-height: 100px; line-height: 1.6; }
 select { cursor: pointer; height: 40px; }
 select option { background: var(--surface-2); }
-
 .actions { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
-.btn-run {
-  font-family: var(--sans); font-size: 13px; font-weight: 600;
-  padding: 10px 28px; border-radius: 8px; border: none; cursor: pointer;
-  color: #fff; background: var(--accent); transition: all 0.2s;
-  display: flex; align-items: center; gap: 8px;
-}
+.btn-run { font-family: var(--sans); font-size: 13px; font-weight: 600; padding: 10px 28px; border-radius: 8px; border: none; cursor: pointer; color: #fff; background: var(--accent); transition: all 0.2s; display: flex; align-items: center; gap: 8px; }
 .btn-run:hover:not(:disabled) { background: #3a6cf0; transform: translateY(-1px); }
 .btn-run:disabled { opacity: 0.45; cursor: not-allowed; }
 .status-msg { font-size: 12px; color: var(--text-dim); font-family: var(--mono); }
-.spinner {
-  width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3);
-  border-top-color: #fff; border-radius: 50%;
-  animation: spin 0.6s linear infinite; display: none;
-}
+.spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; display: none; }
 .btn-run.loading .spinner { display: block; }
 @keyframes spin { to { transform: rotate(360deg); } }
-
-/* Progress bar */
-.progress-wrap {
-  display: none; margin-top: 14px;
-}
+.progress-wrap { display: none; margin-top: 14px; }
 .progress-wrap.active { display: block; }
-.progress-meta {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 6px;
-}
-.progress-stage {
-  font-size: 11.5px; color: var(--text-dim); font-family: var(--mono);
-  font-style: italic;
-}
-.progress-pct {
-  font-size: 11.5px; font-weight: 700; font-family: var(--mono);
-  color: var(--accent);
-}
-.progress-track {
-  background: var(--surface-2); border-radius: 6px; height: 6px; overflow: hidden;
-}
-.progress-bar {
-  height: 100%; background: var(--accent); border-radius: 6px;
-  transition: width 0.5s ease; width: 0%;
-}
-
-/* Legend card */
-.legend-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 20px 24px; margin-bottom: 20px;
-}
-.legend-card summary {
-  font-size: 12px; font-weight: 700; color: var(--text-dim);
-  text-transform: uppercase; letter-spacing: 0.5px;
-  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px;
-  user-select: none;
-}
-.legend-card summary::before {
-  content: '▶'; font-size: 9px; transition: transform 0.2s; color: var(--text-muted);
-}
+.progress-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.progress-stage { font-size: 11.5px; color: var(--text-dim); font-family: var(--mono); font-style: italic; }
+.progress-pct { font-size: 11.5px; font-weight: 700; font-family: var(--mono); color: var(--accent); }
+.progress-track { background: var(--surface-2); border-radius: 6px; height: 6px; overflow: hidden; }
+.progress-bar { height: 100%; background: var(--accent); border-radius: 6px; transition: width 0.5s ease; width: 0%; }
+.legend-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; margin-bottom: 20px; }
+.legend-card summary { font-size: 12px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; user-select: none; }
+.legend-card summary::before { content: '▶'; font-size: 9px; transition: transform 0.2s; color: var(--text-muted); }
 .legend-card[open] summary::before { transform: rotate(90deg); }
 .legend-card summary::-webkit-details-marker { display: none; }
 .legend-body { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.legend-section h4 {
-  font-size: 11px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 0.5px; color: var(--text-dim); margin-bottom: 10px;
-}
+.legend-section h4 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); margin-bottom: 10px; }
 .legend-items { display: flex; flex-direction: column; gap: 7px; }
 .legend-item { display: flex; align-items: flex-start; gap: 10px; }
 .legend-item .flag { flex-shrink: 0; margin-top: 1px; }
 .legend-item p { font-size: 12px; color: var(--text-dim); line-height: 1.45; }
 .legend-item p strong { color: var(--text); font-weight: 600; }
-.legend-note {
-  margin-top: 14px; padding: 12px 14px;
-  background: var(--surface-2); border-radius: 8px; border-left: 3px solid var(--accent);
-  font-size: 12px; color: var(--text-dim); line-height: 1.6;
-}
+.legend-note { margin-top: 14px; padding: 12px 14px; background: var(--surface-2); border-radius: 8px; border-left: 3px solid var(--accent); font-size: 12px; color: var(--text-dim); line-height: 1.6; }
 .legend-note strong { color: var(--text); }
-
-/* Summary table */
-.summary-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); overflow: hidden; margin-bottom: 16px;
-  animation: fadeUp 0.3s ease;
-}
-.summary-title {
-  padding: 14px 24px; background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-  font-size: 13px; font-weight: 700; color: var(--text-dim);
-  text-transform: uppercase; letter-spacing: 0.4px;
-}
+.summary-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 16px; animation: fadeUp 0.3s ease; }
+.summary-title { padding: 14px 24px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; display: flex; align-items: center; }
 .stable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-.stable th {
-  background: var(--surface-3); color: var(--text-dim);
-  font-size: 10.5px; font-weight: 600; text-transform: uppercase;
-  letter-spacing: 0.4px; padding: 9px 16px; text-align: left;
-  white-space: nowrap; border-bottom: 1px solid var(--border);
-}
+.stable th { background: var(--surface-3); color: var(--text-dim); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; padding: 9px 16px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); }
 .stable td { padding: 10px 16px; border-bottom: 1px solid var(--border); }
 .stable tr:last-child td { border-bottom: none; }
 .stable tr:hover td { background: rgba(74,124,255,0.04); }
@@ -212,96 +88,38 @@ select option { background: var(--surface-2); }
 .mq-mixed { background: var(--warn-bg); color: var(--warn); }
 .mq-name { background: rgba(139,92,246,0.12); color: #a78bfa; }
 .mq-nodata { background: var(--error-bg); color: var(--error); }
-
-/* Results — single consolidated table */
 .results-section { margin-top: 8px; }
-.results-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); overflow: hidden;
-  animation: fadeUp 0.3s ease;
-}
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.results-title {
-  padding: 16px 24px; background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-  font-size: 15px; font-weight: 700;
-}
-
-/* Table */
+.results-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; animation: fadeUp 0.3s ease; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.results-title { padding: 16px 24px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 15px; font-weight: 700; }
 .table-wrap { overflow-x: auto; }
-.ptable {
-  width: 100%; border-collapse: collapse; font-size: 12.5px;
-}
-.ptable th {
-  background: var(--surface-3); color: var(--text-dim);
-  font-size: 10.5px; font-weight: 600; text-transform: uppercase;
-  letter-spacing: 0.4px; padding: 10px 12px; text-align: left;
-  white-space: nowrap; border-bottom: 1px solid var(--border);
-  position: sticky; top: 0; z-index: 1;
-}
-.ptable td {
-  padding: 9px 12px; border-bottom: 1px solid var(--border);
-  vertical-align: top; line-height: 1.45;
-}
+.ptable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ptable th { background: var(--surface-3); color: var(--text-dim); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; padding: 10px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1; }
+.ptable td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; line-height: 1.45; }
 .ptable tr:last-child td { border-bottom: none; }
 .ptable tr:hover td { background: rgba(74,124,255,0.04); }
-
-/* EAN average row — inline in table */
-.ptable tr.avg-row td {
-  background: var(--surface-2);
-  font-size: 11.5px; padding: 8px 12px;
-  border-top: 1px solid var(--border);
-  border-bottom: 2px solid var(--border);
-}
+.ptable tr.avg-row td { background: var(--surface-2); font-size: 11.5px; padding: 8px 12px; border-top: 1px solid var(--border); border-bottom: 2px solid var(--border); }
 .avg-row-inner { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
 .avg-row-inner .avg-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
 .avg-row-inner .avg-val-pair { display: flex; flex-direction: column; gap: 1px; }
 .avg-row-inner .avg-val-pair span { font-size: 10px; color: var(--text-muted); }
 .avg-row-inner .avg-val-pair strong { font-family: var(--mono); color: var(--success); font-size: 13px; }
-
 .ptable .mono { font-family: var(--mono); }
 .ptable .price { font-family: var(--mono); font-weight: 600; }
 .ptable .url-cell { max-width: 180px; }
-.ptable .url-cell a {
-  color: var(--accent); text-decoration: none; font-size: 11.5px;
-  word-break: break-all;
-}
+.ptable .url-cell a { color: var(--accent); text-decoration: none; font-size: 11.5px; word-break: break-all; }
 .ptable .url-cell a:hover { text-decoration: underline; }
-
-/* Flags */
-.flag {
-  display: inline-block; font-size: 10.5px; font-weight: 600;
-  padding: 2px 7px; border-radius: 4px; white-space: nowrap;
-}
+.flag { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
 .flag-regular { background: var(--success-bg); color: var(--success); }
 .flag-promo { background: var(--warn-bg); color: var(--warn); }
 .flag-niche, .flag-clearance, .flag-d2c { background: var(--warn-bg); color: var(--warn); }
 .flag-name-match { background: rgba(139,92,246,0.12); color: #a78bfa; }
 .flag-nodata { background: var(--error-bg); color: var(--error); }
 .flag-noncomp { background: rgba(148,163,184,0.12); color: #94a3b8; }
-
-/* No data row */
 .no-data-row td { color: var(--text-muted); font-style: italic; }
-
-/* Error */
-.error-msg {
-  padding: 16px 24px; background: var(--error-bg);
-  color: var(--error); font-size: 13px; font-family: var(--mono);
-  border-radius: var(--radius);
-}
-
-/* Export button */
-.btn-export {
-  font-family: var(--sans); font-size: 12px; font-weight: 600;
-  padding: 7px 16px; border-radius: 6px; border: 1px solid var(--border);
-  cursor: pointer; color: var(--text-dim); background: var(--surface-2);
-  transition: all 0.2s; margin-left: auto;
-}
+.error-msg { padding: 16px 24px; background: var(--error-bg); color: var(--error); font-size: 13px; font-family: var(--mono); border-radius: var(--radius); }
+.btn-export { font-family: var(--sans); font-size: 12px; font-weight: 600; padding: 7px 16px; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; color: var(--text-dim); background: var(--surface-2); transition: all 0.2s; margin-left: auto; }
 .btn-export:hover { border-color: var(--accent); color: var(--text); }
-
 @media (max-width: 700px) {
   .input-row { flex-direction: column; }
   .field-market { width: 100%; }
@@ -324,7 +142,6 @@ select option { background: var(--surface-2); }
     </div>
   </div>
 
-  <!-- Legend -->
   <details class="legend-card" id="legendCard">
     <summary>Field & Flag Reference</summary>
     <div class="legend-body">
@@ -337,7 +154,7 @@ select option { background: var(--surface-2); }
           </div>
           <div class="legend-item">
             <span class="flag flag-clearance">Others</span>
-            <p><strong>Clearance, marketplace, or Cross-border</strong> — discount/end-of-line outlet, third-party marketplace, or a price found outside the selected market and converted to the selected market currency.</p>
+            <p><strong>Clearance, marketplace, or cross-border</strong> — discount/end-of-line outlet, third-party marketplace, or a price found outside the selected market shown in original local currency.</p>
           </div>
         </div>
         <h4 style="margin-top:14px;">Price Type</h4>
@@ -356,7 +173,11 @@ select option { background: var(--surface-2); }
           </div>
           <div class="legend-item">
             <span class="flag flag-promo">Promo-only</span>
-            <p><strong>Promotional price only</strong> — no regular price was visible at the time of scraping. The RSV field will be empty.</p>
+            <p><strong>Promotional price only</strong> — no regular price visible at scrape time. RSV field will be empty.</p>
+          </div>
+          <div class="legend-item">
+            <span class="flag flag-clearance">Cross-border</span>
+            <p><strong>Found outside selected market</strong> — price shown in original local currency. Excluded from all average calculations.</p>
           </div>
         </div>
       </div>
@@ -364,20 +185,23 @@ select option { background: var(--surface-2); }
         <h4>Column Definitions</h4>
         <div class="legend-items">
           <div class="legend-item">
-            <p><strong>RSV (Retail Selling Value)</strong> — the regular consumer-facing price including VAT. This is the price a shopper pays on the shelf.</p>
+            <p><strong>RSV (Retail Selling Value)</strong> — the regular consumer-facing price including VAT.</p>
           </div>
           <div class="legend-item">
-            <p><strong>Calculated per 100g/ml RSV</strong> — the cost per 100 g or 100 ml, calculated as: <em>(RSV ÷ pack size in g/ml) × 100</em>. Allows direct price comparison across different pack sizes. Shown as "Non-comparable" when pack count is not explicitly stated.</p>
+            <p><strong>Calculated per 100g/ml RSV</strong> — cost per 100g or 100ml: <em>(RSV ÷ pack size) × 100</em>. "Non-comparable" when pack size not stated.</p>
           </div>
           <div class="legend-item">
-            <p><strong>Average RSV — Standard Retail</strong> — mean RSV across Regular and [Niche]/[Name Match Only] sources, excluding D2C and Clearance.</p>
+            <p><strong>Calculated per 1kg/1L RSV</strong> — cost per 1kg or 1L: <em>(RSV ÷ pack size) × 1000</em>. Useful for bulk or catering-size comparisons.</p>
           </div>
           <div class="legend-item">
-            <p><strong>Average RSV — Total Market</strong> — mean RSV across all valid sources including D2C and Clearance.</p>
+            <p><strong>Avg RSV — Standard Retail</strong> — mean RSV across Regular and Niche/Name Match Only sources, excluding D2C, Clearance, and Cross-border.</p>
+          </div>
+          <div class="legend-item">
+            <p><strong>Avg RSV — Total Market</strong> — mean RSV across all local sources including D2C and Clearance, excluding Cross-border.</p>
           </div>
         </div>
         <div class="legend-note">
-          <strong>Note on averages:</strong> Promo-only, Non-comparable and Cross-border rows are excluded from all average calculations. Averages are shown inline at the end of each EAN's rows in the table below.
+          <strong>Note on averages:</strong> Promo-only, Non-comparable, and Cross-border rows are excluded from all average calculations. For DE/AT, both DE and AT results are treated as local. Cross-border prices are shown in original local currency.
         </div>
       </div>
     </div>
@@ -390,19 +214,18 @@ select option { background: var(--surface-2); }
         <select id="market">
           <option value="UK">UK — GBP</option>
           <option value="NL">NL — EUR</option>
-          <option value="DE">DE — EUR</option>
+          <option value="DE_AT">DE/AT — EUR</option>
           <option value="FR">FR — EUR</option>
           <option value="BE">BE — EUR</option>
           <option value="IT">IT — EUR</option>
           <option value="ES">ES — EUR</option>
-          <option value="AT">AT — EUR</option>
           <option value="DK">DK — DKK</option>
           <option value="PL">PL — PLN</option>
         </select>
       </div>
       <div class="field field-eans">
-        <label>EANs (1 per line, optionally followed by product name and weight, see example below)</label>
-        <textarea id="eans" placeholder="612322001773 Cheetos Crunchy Cheese 70g&#10;5000239054022&#10;5000354912337 Heinz Tomato Ketchup 342g"></textarea>
+        <label>EANs (1 per line, optionally followed by product name and weight)</label>
+        <textarea id="eans" placeholder="5000239054022&#10;5000354912337 Heinz Tomato Ketchup&#10;612322001773 Cheetos Crunchy Cheese 70g"></textarea>
       </div>
     </div>
     <div class="actions">
@@ -429,22 +252,13 @@ select option { background: var(--surface-2); }
 <script>
 let lastData = null;
 
-/* ── Theme management ── */
 function setTheme(mode) {
   localStorage.setItem('theme', mode);
   document.documentElement.setAttribute('data-theme', mode === 'light' ? 'light' : 'dark');
-  document.querySelectorAll('.theme-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.theme === mode);
-  });
+  document.querySelectorAll('.theme-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.theme === mode));
 }
+(function() { setTheme(localStorage.getItem('theme') || 'dark'); })();
 
-// Apply saved theme on load
-(function() {
-  const saved = localStorage.getItem('theme') || 'dark';
-  setTheme(saved);
-})();
-
-/* ── Scraper ── */
 async function runScraper() {
   const btn = document.getElementById('runBtn');
   const statusMsg = document.getElementById('statusMsg');
@@ -468,9 +282,8 @@ async function runScraper() {
 
   if (!eans.length) { statusMsg.textContent = 'Enter at least one EAN.'; return; }
   if (eans.length > 20) { statusMsg.textContent = 'Max 20 EANs per request.'; return; }
-  
-  const totalSecs = Math.ceil(eans.length / 5) * 45;
 
+  const totalSecs = Math.ceil(eans.length / 5) * 45;
   btn.disabled = true;
   btn.classList.add('loading');
   btn.querySelector('.btn-text').textContent = 'Scraping…';
@@ -478,52 +291,37 @@ async function runScraper() {
   resultsEl.innerHTML = '';
   progressWrap.classList.add('active');
 
-  // Stage definitions: [endPct, label, durationFraction]
   const stages = [
     { end: 30, label: 'Locking product identities…' },
     { end: 70, label: 'Searching retailers across all phases…' },
     { end: 90, label: 'Expanding to niche & specialist sources…' },
     { end: 99, label: 'Calculating averages & finalising…' }
   ];
-
+  const stageSpeeds = [
+    { range: 30, weight: 0.20 }, { range: 40, weight: 0.45 },
+    { range: 20, weight: 0.25 }, { range: 9, weight: 0.10 }
+  ];
   let currentPct = 0;
-  let stageIdx = 0;
 
   function updateProgress(pct) {
     currentPct = pct;
     progressBar.style.width = pct + '%';
     progressPct.textContent = Math.round(pct) + '%';
-    // Update stage label based on current pct
     for (let i = 0; i < stages.length; i++) {
       if (pct < stages[i].end) { progressStage.textContent = stages[i].label; break; }
     }
   }
-
   updateProgress(0);
-
-  // Advance at a rate derived from totalSecs — tick every 600ms
-  // Each stage gets a share of the total time proportional to its pct range
-  const stageSpeeds = [
-    { range: 30, weight: 0.20 },  // identity lock — fastest (20% of time)
-    { range: 40, weight: 0.45 },  // retailer search — slowest (45%)
-    { range: 20, weight: 0.25 },  // niche expansion (25%)
-    { range: 9,  weight: 0.10 }   // finalising (10%)
-  ];
 
   const tickMs = 600;
   const pInterval = setInterval(() => {
-    // Find which stage we're in
     let stageFor = 0;
     for (let i = 0; i < stageSpeeds.length; i++) {
-      const stageEnd = stages[i].end;
-      if (currentPct < stageEnd) { stageFor = i; break; }
+      if (currentPct < stages[i].end) { stageFor = i; break; }
     }
     const s = stageSpeeds[stageFor];
-    const stageTotalMs = totalSecs * 1000 * s.weight;
-    const ticksInStage = stageTotalMs / tickMs;
-    const increment = s.range / ticksInStage;
-    const cap = stages[stageFor].end;
-    updateProgress(Math.min(currentPct + increment, cap));
+    const increment = s.range / ((totalSecs * 1000 * s.weight) / tickMs);
+    updateProgress(Math.min(currentPct + increment, stages[stageFor].end));
   }, tickMs);
 
   try {
@@ -532,24 +330,14 @@ async function runScraper() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ market, eans, product_names: productNames })
     });
-
     clearInterval(pInterval);
-
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || `HTTP ${res.status}`);
-    }
-
+    if (!res.ok) { const err = await res.json(); throw new Error(err.detail || `HTTP ${res.status}`); }
     const data = await res.json();
     lastData = data;
-
-    // Snap to 100%
     progressStage.textContent = 'Done';
     updateProgress(100);
-
     statusMsg.textContent = `Done — ${eans.length} EAN${eans.length > 1 ? 's' : ''} processed.`;
     renderResults(data);
-
   } catch (e) {
     clearInterval(pInterval);
     progressStage.textContent = 'Error';
@@ -574,21 +362,37 @@ function renderResults(data) {
   renderConsolidatedTable(data, tableEl);
 }
 
+function calcPerUnit(rsv, pack_format, multiplier) {
+  if (!rsv || !pack_format) return null;
+  const price = parseFloat(String(rsv).replace(',', '.').replace(/[^0-9.]/g, ''));
+  const match = String(pack_format).match(/([\d.]+)\s*(g|ml|kg|l)\b/i);
+  if (!match || isNaN(price)) return null;
+  let size = parseFloat(match[1]);
+  const unit = match[2].toLowerCase();
+  if (unit === 'kg') size *= 1000;
+  if (unit === 'l') size *= 1000;
+  if (size <= 0) return null;
+  return (price / size * multiplier).toFixed(2);
+}
+
+function getCurrSymbol(currency) {
+  return { GBP: '£', EUR: '€', DKK: 'kr', PLN: 'zł' }[currency] || '';
+}
+
 function renderSummaryTable(data, el) {
   const results = data.results || [];
   const averages = data.averages || {};
-  const currSymbol = { GBP: '£', EUR: '€', DKK: 'kr', SEK: 'kr', NOK: 'kr', PLN: 'zł' }[data.currency] || '';
+  const currSymbol = getCurrSymbol(data.currency);
 
   let html = `<div class="summary-card">
-    <div class="summary-title">Results Summary</div>
+    <div class="summary-title">
+      <span>Results Summary</span>
+      <button class="btn-export" onclick="exportSummaryCSV()">Export Summary CSV</button>
+    </div>
     <div class="table-wrap"><table class="stable">
       <thead><tr>
-        <th>EAN</th>
-        <th>Trade Unit EAN</th>
-        <th>Product Name</th>
-        <th>Avg RSV — Standard Retail</th>
-        <th>Avg RSV — Total Market</th>
-        <th>Match Quality</th>
+        <th>EAN</th><th>Trade Unit EAN</th><th>Product Name</th>
+        <th>Avg RSV — Standard Retail</th><th>Avg RSV — Total Market</th><th>Match Quality</th>
       </tr></thead><tbody>`;
 
   for (const result of results) {
@@ -598,9 +402,7 @@ function renderSummaryTable(data, el) {
     const avg = averages[ean] || {};
     const productName = [md.brand, md.product_name].filter(Boolean).join(' — ') || '-';
 
-    let mqLabel = 'No Data';
-    let mqClass = 'mq-nodata';
-
+    let mqLabel = 'No Data', mqClass = 'mq-nodata';
     if (prices.length > 0) {
       const flags = prices.map(p => (p.price_type_flag || '').toLowerCase());
       const hasNameMatch = flags.some(f => f.includes('name match'));
@@ -610,19 +412,14 @@ function renderSummaryTable(data, el) {
       else { mqLabel = 'Name Match Only'; mqClass = 'mq-name'; }
     }
 
-    const stdRsv = avg.standard_avg != null
-      ? `<span class="rsv-val">${currSymbol}${avg.standard_avg}</span>`
-      : `<span class="rsv-empty">—</span>`;
-    const totRsv = avg.total_avg != null
-      ? `<span class="rsv-val">${currSymbol}${avg.total_avg}</span>`
-      : `<span class="rsv-empty">—</span>`;
+    const stdRsv = avg.standard_avg != null ? `<span class="rsv-val">${currSymbol}${avg.standard_avg}</span>` : `<span class="rsv-empty">—</span>`;
+    const totRsv = avg.total_avg != null ? `<span class="rsv-val">${currSymbol}${avg.total_avg}</span>` : `<span class="rsv-empty">—</span>`;
 
     html += `<tr>
       <td class="mono" style="font-size:11.5px;">${esc(ean)}</td>
       <td class="mono" style="font-size:11.5px;color:var(--text-muted);">${esc(md.trade_unit_ean || '—')}</td>
       <td>${esc(productName)}</td>
-      <td>${stdRsv}</td>
-      <td>${totRsv}</td>
+      <td>${stdRsv}</td><td>${totRsv}</td>
       <td><span class="flag ${mqClass}">${mqLabel}</span></td>
     </tr>`;
   }
@@ -635,30 +432,21 @@ function renderConsolidatedTable(data, el) {
   el = el || document.getElementById('results');
   const results = data.results || [];
   const averages = data.averages || {};
-  const currSymbol = { GBP: '£', EUR: '€', DKK: 'kr', SEK: 'kr', NOK: 'kr', PLN: 'zł' }[data.currency] || '';
+  const currSymbol = getCurrSymbol(data.currency);
 
-  // Group rows by EAN
-  let groupedRows = [];   // [{ean, brand, name, rows:[...]}]
-  let noDataEans = [];
+  let groupedRows = [], noDataEans = [];
 
   for (const result of results) {
     const ean = result.ean || '?';
     const md = result.master_data || {};
     const prices = result.prices || [];
-
     if (result.status === 'error') {
       noDataEans.push({ ean, brand: md.brand || '-', name: md.product_name || '-', reason: result.error || 'Error' });
     } else if (prices.length === 0) {
-      noDataEans.push({
-        ean, brand: md.brand || '-', name: md.product_name || '-',
-        reason: 'No data found' + (result.ean_valid ? ' (EAN valid)' : '')
-      });
+      noDataEans.push({ ean, brand: md.brand || '-', name: md.product_name || '-', reason: 'No data found' + (result.ean_valid ? ' (EAN valid)' : '') });
     } else {
       groupedRows.push({
-        ean,
-        brand: md.brand || '',
-        name: md.product_name || '',
-        trade_unit_ean: md.trade_unit_ean || '',
+        ean, brand: md.brand || '', name: md.product_name || '', trade_unit_ean: md.trade_unit_ean || '',
         rows: prices.map(p => ({ ean, brand: md.brand || '', name: md.product_name || '', trade_unit_ean: md.trade_unit_ean || '', ...p }))
       });
     }
@@ -669,82 +457,100 @@ function renderConsolidatedTable(data, el) {
     <span>Consolidated Pricing Table</span>
     <button class="btn-export" onclick="exportCSV()">Export CSV</button>
   </div>`;
-
-  html += `<div class="table-wrap"><table class="ptable">`;
-  html += `<thead><tr>
-    <th>EAN</th>
-    <th>Trade Unit EAN</th>
-    <th>Brand</th>
-    <th>Product Name</th>
-    <th>Source Name</th>
-    <th>Market</th>
-    <th>Currency</th>
-    <th>RSV (Retail Selling Value)</th>
-    <th>VAT Info</th>
-    <th>Promo Price</th>
-    <th>Source Confidence</th>
-    <th>Price Type</th>
-    <th>Pack Format</th>
-    <th>Calculated per 100g/ml RSV</th>
+  html += `<div class="table-wrap"><table class="ptable"><thead><tr>
+    <th>EAN</th><th>Trade Unit EAN</th><th>Brand</th><th>Product Name</th>
+    <th>Source Name</th><th>Market</th><th>Currency</th>
+    <th>RSV (Retail Selling Value)</th><th>VAT Info</th><th>Promo Price</th>
+    <th>Source Confidence</th><th>Price Type</th><th>Pack Format</th>
+    <th>Calculated per 100g/ml RSV</th><th>Calculated per 1kg/1L RSV</th>
     <th>Source Website URL</th>
   </tr></thead><tbody>`;
 
-  // Render each EAN group followed by its average row
   for (const group of groupedRows) {
     for (const r of group.rows) {
+      const rowCurr = r.currency || data.currency;
+      const rowCurrSym = getCurrSymbol(rowCurr);
+      const per100 = r.per_unit_rsv || calcPerUnit(r.rsv_incl_vat, r.pack_format, 100) || '-';
+      const per1k = calcPerUnit(r.rsv_incl_vat, r.pack_format, 1000) || '-';
+
       html += `<tr>
         <td class="mono">${esc(r.ean)}</td>
         <td class="mono" style="color:var(--text-muted);font-size:11.5px;">${esc(r.trade_unit_ean || '—')}</td>
-        <td>${esc(r.brand)}</td>
-        <td>${esc(r.name)}</td>
+        <td>${esc(r.brand)}</td><td>${esc(r.name)}</td>
         <td>${esc(r.vendor_name || '-')}</td>
         <td>${esc(r.market || data.market)}</td>
-        <td>${esc(r.currency || data.currency)}</td>
-        <td class="price">${esc(r.rsv_incl_vat || '-')}</td>
+        <td>${esc(rowCurr)}</td>
+        <td class="price">${r.rsv_incl_vat ? rowCurrSym + esc(r.rsv_incl_vat) : '-'}</td>
         <td>${esc(r.vat_info || '-')}</td>
-        <td class="price">${esc(r.promo_price || '-')}</td>
+        <td class="price">${r.promo_price ? rowCurrSym + esc(r.promo_price) : '-'}</td>
         <td><span class="flag ${getConfidenceClass(r.price_type_flag)}">${esc(getConfidenceLabel(r.price_type_flag))}</span></td>
         <td><span class="flag ${getPriceTypeClass(r.price_type_flag)}">${esc(getPriceTypeLabel(r.price_type_flag))}</span></td>
         <td>${esc(r.pack_format || '-')}</td>
-        <td>${esc(r.per_unit_rsv || '-')}</td>
+        <td>${esc(String(per100))}</td>
+        <td>${esc(String(per1k))}</td>
         <td class="url-cell">${r.source_url ? `<a href="${escA(r.source_url)}" target="_blank" rel="noopener">${esc(shortenUrl(r.source_url))}</a>` : '-'}</td>
       </tr>`;
     }
 
-    // Inline average row for this EAN
     const avg = averages[group.ean];
     if (avg && (avg.standard_avg != null || avg.total_avg != null)) {
       let avgInner = `<div class="avg-row-inner"><div class="avg-label">Avg RSV — ${esc(group.ean)}</div>`;
-      if (avg.standard_avg != null) {
-        avgInner += `<div class="avg-val-pair"><span>Standard Retail</span><strong>${currSymbol}${avg.standard_avg}</strong></div>`;
-      }
-      if (avg.total_avg != null && avg.total_avg !== avg.standard_avg) {
-        avgInner += `<div class="avg-val-pair"><span>Total Market</span><strong>${currSymbol}${avg.total_avg}</strong></div>`;
-      } else if (avg.standard_avg == null && avg.total_avg != null) {
-        avgInner += `<div class="avg-val-pair"><span>Total Market</span><strong>${currSymbol}${avg.total_avg}</strong></div>`;
-      }
+      if (avg.standard_avg != null) avgInner += `<div class="avg-val-pair"><span>Standard Retail</span><strong>${currSymbol}${avg.standard_avg}</strong></div>`;
+      if (avg.total_avg != null && avg.total_avg !== avg.standard_avg) avgInner += `<div class="avg-val-pair"><span>Total Market</span><strong>${currSymbol}${avg.total_avg}</strong></div>`;
+      else if (avg.standard_avg == null && avg.total_avg != null) avgInner += `<div class="avg-val-pair"><span>Total Market</span><strong>${currSymbol}${avg.total_avg}</strong></div>`;
       avgInner += `</div>`;
-      html += `<tr class="avg-row"><td colspan="15">${avgInner}</td></tr>`;
+      html += `<tr class="avg-row"><td colspan="16">${avgInner}</td></tr>`;
     }
   }
 
-  // No-data rows
   for (const nd of noDataEans) {
     html += `<tr class="no-data-row">
-      <td class="mono">${esc(nd.ean)}</td>
-      <td>${esc(nd.brand)}</td>
-      <td>${esc(nd.name)}</td>
+      <td class="mono">${esc(nd.ean)}</td><td></td>
+      <td>${esc(nd.brand)}</td><td>${esc(nd.name)}</td>
       <td colspan="12" style="color:var(--text-muted);font-style:italic;">${esc(nd.reason)}</td>
     </tr>`;
   }
 
   if (groupedRows.length === 0 && noDataEans.length === 0) {
-    html += `<tr><td colspan="15" style="text-align:center;color:var(--text-muted);padding:24px;">No results</td></tr>`;
+    html += `<tr><td colspan="16" style="text-align:center;color:var(--text-muted);padding:24px;">No results</td></tr>`;
   }
 
-  html += `</tbody></table></div>`;
-  html += `</div>`;
+  html += `</tbody></table></div></div>`;
   el.innerHTML = html;
+}
+
+function exportSummaryCSV() {
+  if (!lastData) return;
+  const results = lastData.results || [];
+  const averages = lastData.averages || {};
+  const currSymbol = getCurrSymbol(lastData.currency);
+  const headers = ['EAN','Trade Unit EAN','Product Name','Avg RSV — Standard Retail','Avg RSV — Total Market','Match Quality'];
+  let rows = [headers.join(',')];
+
+  for (const result of results) {
+    const ean = result.ean || '?';
+    const md = result.master_data || {};
+    const prices = result.prices || [];
+    const avg = averages[ean] || {};
+    const productName = [md.brand, md.product_name].filter(Boolean).join(' — ') || '-';
+    let mqLabel = 'No Data';
+    if (prices.length > 0) {
+      const flags = prices.map(p => (p.price_type_flag || '').toLowerCase());
+      const hasNameMatch = flags.some(f => f.includes('name match'));
+      const hasEAN = flags.some(f => !f.includes('name match') && !f.includes('non-comparable') && !f.includes('promo'));
+      if (hasEAN && !hasNameMatch) mqLabel = 'All EAN Match';
+      else if (hasEAN && hasNameMatch) mqLabel = 'Mixed';
+      else mqLabel = 'Name Match Only';
+    }
+    rows.push([
+      ean, md.trade_unit_ean || '', productName,
+      avg.standard_avg != null ? currSymbol + avg.standard_avg : '',
+      avg.total_avg != null ? currSymbol + avg.total_avg : '',
+      mqLabel
+    ].map(csvEsc).join(','));
+  }
+
+  dlCSV(rows, `price-summary-${lastData.market}-${Date.now()}.csv`);
 }
 
 function exportCSV() {
@@ -752,33 +558,37 @@ function exportCSV() {
   const results = lastData.results || [];
   const headers = ['EAN','Trade Unit EAN','Brand','Product Name','Source Name','Market','Currency',
     'RSV (Retail Selling Value)','VAT Info','Promo Price','Source Confidence','Price Type',
-    'Pack Format','Calculated per 100g/ml RSV','Source Website URL'];
-
+    'Pack Format','Calculated per 100g/ml RSV','Calculated per 1kg/1L RSV','Source Website URL'];
   let rows = [headers.join(',')];
+
   for (const result of results) {
     const md = result.master_data || {};
     const prices = result.prices || [];
     if (prices.length === 0) {
-      rows.push([result.ean, md.trade_unit_ean||'', md.brand||'', md.product_name||'', 'No data found','','','','','','','','','',''].map(csvEsc).join(','));
+      rows.push([result.ean, md.trade_unit_ean||'', md.brand||'', md.product_name||'', 'No data found','','','','','','','','','','',''].map(csvEsc).join(','));
     } else {
       for (const p of prices) {
+        const per100 = p.per_unit_rsv || calcPerUnit(p.rsv_incl_vat, p.pack_format, 100) || '';
+        const per1k = calcPerUnit(p.rsv_incl_vat, p.pack_format, 1000) || '';
         rows.push([
           result.ean, md.trade_unit_ean||'', md.brand||'', md.product_name||'',
           p.vendor_name||'', p.market||'', p.currency||'',
           p.rsv_incl_vat||'', p.vat_info||'', p.promo_price||'',
           getConfidenceLabel(p.price_type_flag||''), getPriceTypeLabel(p.price_type_flag||''),
-          p.pack_format||'', p.per_unit_rsv||'',
-          p.source_url||''
+          p.pack_format||'', per100, per1k, p.source_url||''
         ].map(csvEsc).join(','));
       }
     }
   }
 
+  dlCSV(rows, `price-scrape-${lastData.market}-${Date.now()}.csv`);
+}
+
+function dlCSV(rows, filename) {
   const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = `price-scrape-${lastData.market}-${Date.now()}.csv`;
-  a.click(); URL.revokeObjectURL(url);
+  a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
 }
 
 function csvEsc(v) {
@@ -800,12 +610,11 @@ function getConfidenceLabel(flag) {
   if (f.includes('clearance') || f.includes('marketplace') || f.includes('cross-border')) return 'Others';
   return 'Trusted';
 }
-function getConfidenceClass(flag) {
-  return getConfidenceLabel(flag) === 'Trusted' ? 'flag-regular' : 'flag-clearance';
-}
+function getConfidenceClass(flag) { return getConfidenceLabel(flag) === 'Trusted' ? 'flag-regular' : 'flag-clearance'; }
 function getPriceTypeLabel(flag) {
   if (!flag) return '-';
   const f = flag.toLowerCase();
+  if (f.includes('cross-border')) return 'Cross-border';
   if (f.includes('name match')) return 'Name Match Only';
   if (f.includes('non-comparable') || f === 'non-comparable') return 'Non-comparable';
   if (f === 'promo-only') return 'Promo-only';
@@ -813,6 +622,7 @@ function getPriceTypeLabel(flag) {
 }
 function getPriceTypeClass(flag) {
   const l = getPriceTypeLabel(flag);
+  if (l === 'Cross-border') return 'flag-clearance';
   if (l === 'Name Match Only') return 'flag-name-match';
   if (l === 'Non-comparable') return 'flag-noncomp';
   if (l === 'Promo-only') return 'flag-promo';
