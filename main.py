@@ -53,12 +53,12 @@ GOLDEN_SITES = {
     "IT": ["carrefour.it", "conad.it", "esselunga.it", "coop.it"],
     "ES": ["carrefour.es", "mercadona.es", "dia.es", "alcampo.es"],
     "PL": ["carrefour.pl", "auchan.pl", "biedronka.pl"],
-    "PT": ["continente.pt", "auchan.pt", "pingo-doce.pt"],
+    "AT": ["billa.at", "spar.at", "hofer.at", "gurkerl.at"],
 }
 
 CURRENCIES = {
     "FR": "EUR", "NL": "EUR", "BE": "EUR", "DE": "EUR", "IT": "EUR",
-    "ES": "EUR", "PT": "EUR",
+    "ES": "EUR", "AT": "EUR",
     "UK": "GBP", "DK": "DKK", "PL": "PLN",
 }
 
