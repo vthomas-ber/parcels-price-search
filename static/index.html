@@ -291,37 +291,40 @@ async function runScraper() {
   resultsEl.innerHTML = '';
   progressWrap.classList.add('active');
 
-  const stages = [
-    { end: 30, label: 'Locking product identities…' },
-    { end: 70, label: 'Searching retailers across all phases…' },
-    { end: 90, label: 'Expanding to niche & specialist sources…' },
-    { end: 99, label: 'Calculating averages & finalising…' }
-  ];
-  const stageSpeeds = [
-    { range: 30, weight: 0.20 }, { range: 40, weight: 0.45 },
-    { range: 20, weight: 0.25 }, { range: 9, weight: 0.10 }
-  ];
-  let currentPct = 0;
+const concurrency = 5;
+  const secsPerEan = 45;
+  const totalEans = eans.length;
+  // How many EANs complete per tick (600ms)
+  // Batches of `concurrency` finish every ~secsPerEan seconds
+  const tickMs = 600;
+  const ticksPerBatch = (secsPerEan * 1000) / tickMs;  // ~75 ticks per batch
+  const pctPerEan = 98 / totalEans;  // reserve 2% for final snap
 
-  function updateProgress(pct) {
-    currentPct = pct;
+  let completedEans = 0;
+  let tickCount = 0;
+
+  function updateProgress(completed, total) {
+    const pct = Math.min((completed / total) * 98, 98);
     progressBar.style.width = pct + '%';
     progressPct.textContent = Math.round(pct) + '%';
-    for (let i = 0; i < stages.length; i++) {
-      if (pct < stages[i].end) { progressStage.textContent = stages[i].label; break; }
-    }
+    const displaying = Math.min(completed + 1, total);
+    progressStage.textContent = completed >= total
+      ? `Finalising results…`
+      : `Processing EAN ${displaying} of ${total}…`;
   }
-  updateProgress(0);
+  updateProgress(0, totalEans);
 
-  const tickMs = 600;
   const pInterval = setInterval(() => {
-    let stageFor = 0;
-    for (let i = 0; i < stageSpeeds.length; i++) {
-      if (currentPct < stages[i].end) { stageFor = i; break; }
+    tickCount++;
+    // Advance one EAN slot every ticksPerBatch ticks, up to concurrency at a time
+    const expectedCompleted = Math.min(
+      Math.floor(tickCount / ticksPerBatch) * concurrency,
+      totalEans - 1  // hold at n-1 until real response arrives
+    );
+    if (expectedCompleted > completedEans) {
+      completedEans = expectedCompleted;
+      updateProgress(completedEans, totalEans);
     }
-    const s = stageSpeeds[stageFor];
-    const increment = s.range / ((totalSecs * 1000 * s.weight) / tickMs);
-    updateProgress(Math.min(currentPct + increment, stages[stageFor].end));
   }, tickMs);
 
   try {
@@ -334,8 +337,10 @@ async function runScraper() {
     if (!res.ok) { const err = await res.json(); throw new Error(err.detail || `HTTP ${res.status}`); }
     const data = await res.json();
     lastData = data;
-    progressStage.textContent = 'Done';
-    updateProgress(100);
+    completedEans = totalEans;
+    progressBar.style.width = '100%';
+    progressPct.textContent = '100%';
+    progressStage.textContent = `Done — ${totalEans} of ${totalEans} EANs processed`;
     statusMsg.textContent = `Done — ${eans.length} EAN${eans.length > 1 ? 's' : ''} processed.`;
     renderResults(data);
   } catch (e) {
