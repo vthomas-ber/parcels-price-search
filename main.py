@@ -716,7 +716,9 @@ def compute_averages(all_results: list, market: str) -> dict:
             except (ValueError, AttributeError):
                 continue
 
-            is_cross_border = "[Cross-border]" in flag or (p_market and p_market not in local_set)
+            is_cross_border = "[Cross-border]" in flag or (
+                p_market and p_market not in local_set and p_market != market.upper()
+            )
             if is_cross_border:
                 continue
 
