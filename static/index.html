@@ -60,7 +60,7 @@ select option { background: var(--surface-2); }
 .progress-stage { font-size: 11.5px; color: var(--text-dim); font-family: var(--mono); font-style: italic; }
 .progress-pct { font-size: 11.5px; font-weight: 700; font-family: var(--mono); color: var(--accent); }
 .progress-track { background: var(--surface-2); border-radius: 6px; height: 6px; overflow: hidden; }
-.progress-bar { height: 100%; background: var(--accent); border-radius: 6px; transition: width 0.5s ease; width: 0%; }
+.progress-bar { height: 100%; background: var(--accent); border-radius: 6px; transition: width 0.4s ease; width: 0%; }
 .legend-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; margin-bottom: 20px; }
 .legend-card summary { font-size: 12px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; user-select: none; }
 .legend-card summary::before { content: '▶'; font-size: 9px; transition: transform 0.2s; color: var(--text-muted); }
@@ -120,6 +120,7 @@ select option { background: var(--surface-2); }
 .error-msg { padding: 16px 24px; background: var(--error-bg); color: var(--error); font-size: 13px; font-family: var(--mono); border-radius: var(--radius); }
 .btn-export { font-family: var(--sans); font-size: 12px; font-weight: 600; padding: 7px 16px; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; color: var(--text-dim); background: var(--surface-2); transition: all 0.2s; margin-left: auto; }
 .btn-export:hover { border-color: var(--accent); color: var(--text); }
+.btn-export:disabled { opacity: 0.4; cursor: not-allowed; }
 @media (max-width: 700px) {
   .input-row { flex-direction: column; }
   .field-market { width: 100%; }
@@ -159,50 +160,23 @@ select option { background: var(--surface-2); }
         </div>
         <h4 style="margin-top:14px;">Price Type</h4>
         <div class="legend-items">
-          <div class="legend-item">
-            <span class="flag flag-regular">EAN Match</span>
-            <p><strong>Matched by EAN barcode</strong> — the exact EAN was visible on the retailer page or search snippet.</p>
-          </div>
-          <div class="legend-item">
-            <span class="flag flag-name-match">Name Match Only</span>
-            <p><strong>Matched by product name</strong> — EAN not visible on the page. Matched using brand + product title + pack size.</p>
-          </div>
-          <div class="legend-item">
-            <span class="flag flag-noncomp">Non-comparable</span>
-            <p><strong>Cannot calculate per-unit price</strong> — pack count not explicitly stated on the source page.</p>
-          </div>
-          <div class="legend-item">
-            <span class="flag flag-promo">Promo-only</span>
-            <p><strong>Promotional price only</strong> — no regular price visible at scrape time. RSV field will be empty.</p>
-          </div>
-          <div class="legend-item">
-            <span class="flag flag-clearance">Cross-border</span>
-            <p><strong>Found outside selected market</strong> — price shown in original local currency. Excluded from all average calculations.</p>
-          </div>
+          <div class="legend-item"><span class="flag flag-regular">EAN Match</span><p><strong>Matched by EAN barcode</strong> — the exact EAN was visible on the retailer page or search snippet.</p></div>
+          <div class="legend-item"><span class="flag flag-name-match">Name Match Only</span><p><strong>Matched by product name</strong> — EAN not visible. Matched using brand + product title + pack size.</p></div>
+          <div class="legend-item"><span class="flag flag-noncomp">Non-comparable</span><p><strong>Cannot calculate per-unit price</strong> — pack count not explicitly stated.</p></div>
+          <div class="legend-item"><span class="flag flag-promo">Promo-only</span><p><strong>Promotional price only</strong> — no regular price visible at scrape time. RSV field will be empty.</p></div>
+          <div class="legend-item"><span class="flag flag-clearance">Cross-border</span><p><strong>Found outside selected market</strong> — price shown in original local currency. Excluded from all averages.</p></div>
         </div>
       </div>
       <div class="legend-section">
         <h4>Column Definitions</h4>
         <div class="legend-items">
-          <div class="legend-item">
-            <p><strong>RSV (Retail Selling Value)</strong> — the regular consumer-facing price including VAT.</p>
-          </div>
-          <div class="legend-item">
-            <p><strong>Calculated per 100g/ml RSV</strong> — cost per 100g or 100ml: <em>(RSV ÷ pack size) × 100</em>. "Non-comparable" when pack size not stated.</p>
-          </div>
-          <div class="legend-item">
-            <p><strong>Calculated per 1kg/1L RSV</strong> — cost per 1kg or 1L: <em>(RSV ÷ pack size) × 1000</em>. Useful for bulk or catering-size comparisons.</p>
-          </div>
-          <div class="legend-item">
-            <p><strong>Avg RSV — Standard Retail</strong> — mean RSV across Regular and Niche/Name Match Only sources, excluding D2C, Clearance, and Cross-border.</p>
-          </div>
-          <div class="legend-item">
-            <p><strong>Avg RSV — Total Market</strong> — mean RSV across all local sources including D2C and Clearance, excluding Cross-border.</p>
-          </div>
+          <div class="legend-item"><p><strong>RSV (Retail Selling Value)</strong> — regular consumer-facing price including VAT.</p></div>
+          <div class="legend-item"><p><strong>Calculated per 100g/ml RSV</strong> — cost per 100g or 100ml: <em>(RSV ÷ pack size) × 100</em>.</p></div>
+          <div class="legend-item"><p><strong>Calculated per 1kg/1L RSV</strong> — cost per 1kg or 1L: <em>(RSV ÷ pack size) × 1000</em>.</p></div>
+          <div class="legend-item"><p><strong>Avg RSV — Standard Retail</strong> — mean RSV excluding D2C, Clearance, and Cross-border.</p></div>
+          <div class="legend-item"><p><strong>Avg RSV — Total Market</strong> — mean RSV including D2C and Clearance, excluding Cross-border.</p></div>
         </div>
-        <div class="legend-note">
-          <strong>Note on averages:</strong> Promo-only, Non-comparable, and Cross-border rows are excluded from all average calculations. For DE/AT, both DE and AT results are treated as local. Cross-border prices are shown in original local currency.
-        </div>
+        <div class="legend-note"><strong>Note on averages:</strong> Promo-only, Non-comparable, and Cross-border rows are excluded. For DE/AT, both DE and AT are treated as local.</div>
       </div>
     </div>
   </details>
@@ -224,8 +198,8 @@ select option { background: var(--surface-2); }
         </select>
       </div>
       <div class="field field-eans">
-        <label>EANs (1 per line, optionally followed by product name and weight)</label>
-        <textarea id="eans" placeholder="5000239054022&#10;5000354912337 Heinz Tomato Ketchup&#10;612322001773 Cheetos Crunchy Cheese 70g"></textarea>
+        <label>EANs — 1 per line, any format (EAN alone, or EAN with product name and weight in any order)</label>
+        <textarea id="eans" placeholder="5000239054022&#10;Heinz Tomato Ketchup 342g 5000354912337&#10;612322001773 Cheetos Crunchy Cheese 70g&#10;038200000070 Van Holten Kosher Pickle 140g"></textarea>
       </div>
     </div>
     <div class="actions">
@@ -250,7 +224,10 @@ select option { background: var(--surface-2); }
 </div>
 
 <script>
+// Global state
 let lastData = null;
+let currentJobId = null;
+let pollInterval = null;
 
 function setTheme(mode) {
   localStorage.setItem('theme', mode);
@@ -259,112 +236,170 @@ function setTheme(mode) {
 }
 (function() { setTheme(localStorage.getItem('theme') || 'dark'); })();
 
+// ---------------------------------------------------------------------------
+// Flexible EAN parser — EAN can appear anywhere in the line
+// ---------------------------------------------------------------------------
+function parseEanLines(text) {
+  const eanRegex = /\b(\d{8}|\d{12,14})\b/;
+  const eans = [];
+  const productNames = {};
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+  for (const line of lines) {
+    const match = line.match(eanRegex);
+    if (!match) continue;
+    const ean = match[1];
+    // Everything on the line except the EAN is the product name/weight
+    const name = line.replace(ean, '').replace(/\s+/g, ' ').trim();
+    if (!eans.includes(ean)) {
+      eans.push(ean);
+      if (name) productNames[ean] = name;
+    }
+  }
+  return { eans, productNames };
+}
+
+// ---------------------------------------------------------------------------
+// Progress helpers
+// ---------------------------------------------------------------------------
+function updateProgress(completed, total) {
+  const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressPct').textContent = pct + '%';
+  if (completed >= total && total > 0) {
+    document.getElementById('progressStage').textContent = `Done — ${total} of ${total} EANs processed`;
+  } else {
+    document.getElementById('progressStage').textContent = completed === 0
+      ? 'Starting…'
+      : `Processing EAN ${completed + 1} of ${total}…`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Main scraper — job queue flow
+// ---------------------------------------------------------------------------
 async function runScraper() {
   const btn = document.getElementById('runBtn');
   const statusMsg = document.getElementById('statusMsg');
   const resultsEl = document.getElementById('results');
   const progressWrap = document.getElementById('progressWrap');
-  const progressBar = document.getElementById('progressBar');
-  const progressStage = document.getElementById('progressStage');
-  const progressPct = document.getElementById('progressPct');
 
   const market = document.getElementById('market').value;
   const eanText = document.getElementById('eans').value.trim();
-  const parsedLines = eanText.split('\n').map(e => e.trim()).filter(e => e.length > 0);
-  const eans = parsedLines.map(line => line.split(/\s+/)[0]);
-  const productNames = {};
-  parsedLines.forEach(line => {
-    const parts = line.split(/\s+/);
-    const ean = parts[0];
-    const name = parts.slice(1).join(' ').trim();
-    if (name) productNames[ean] = name;
-  });
+  const { eans, productNames } = parseEanLines(eanText);
 
-  if (!eans.length) { statusMsg.textContent = 'Enter at least one EAN.'; return; }
-  if (eans.length > 20) { statusMsg.textContent = 'Max 20 EANs per request.'; return; }
+  if (!eans.length) { statusMsg.textContent = 'No valid EANs found. Enter at least one EAN.'; return; }
+  if (eans.length > 150) { statusMsg.textContent = 'Max 150 EANs per request.'; return; }
 
-  const totalSecs = Math.ceil(eans.length / 5) * 45;
+  // Reset state
+  if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+  currentJobId = null;
+  lastData = null;
+
   btn.disabled = true;
   btn.classList.add('loading');
   btn.querySelector('.btn-text').textContent = 'Scraping…';
   statusMsg.textContent = '';
   resultsEl.innerHTML = '';
   progressWrap.classList.add('active');
-
-const concurrency = 5;
-  const secsPerEan = 45;
-  const totalEans = eans.length;
-  // How many EANs complete per tick (600ms)
-  // Batches of `concurrency` finish every ~secsPerEan seconds
-  const tickMs = 600;
-  const ticksPerBatch = (secsPerEan * 1000) / tickMs;  // ~75 ticks per batch
-  const pctPerEan = 98 / totalEans;  // reserve 2% for final snap
-
-  let completedEans = 0;
-  let tickCount = 0;
-
-  function updateProgress(completed, total) {
-    const pct = Math.min((completed / total) * 98, 98);
-    progressBar.style.width = pct + '%';
-    progressPct.textContent = Math.round(pct) + '%';
-    const displaying = Math.min(completed + 1, total);
-    progressStage.textContent = completed >= total
-      ? `Finalising results…`
-      : `Processing EAN ${displaying} of ${total}…`;
-  }
-  updateProgress(0, totalEans);
-
-  const pInterval = setInterval(() => {
-    tickCount++;
-    // Advance one EAN slot every ticksPerBatch ticks, up to concurrency at a time
-    const expectedCompleted = Math.min(
-      Math.floor(tickCount / ticksPerBatch) * concurrency,
-      totalEans - 1  // hold at n-1 until real response arrives
-    );
-    if (expectedCompleted > completedEans) {
-      completedEans = expectedCompleted;
-      updateProgress(completedEans, totalEans);
-    }
-  }, tickMs);
+  updateProgress(0, eans.length);
 
   try {
-    const res = await fetch('/scrape', {
+    // Submit job
+    const submitRes = await fetch('/scrape', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ market, eans, product_names: productNames })
     });
-    clearInterval(pInterval);
-    if (!res.ok) { const err = await res.json(); throw new Error(err.detail || `HTTP ${res.status}`); }
-    const data = await res.json();
-    lastData = data;
-    completedEans = totalEans;
-    progressBar.style.width = '100%';
-    progressPct.textContent = '100%';
-    progressStage.textContent = `Done — ${totalEans} of ${totalEans} EANs processed`;
-    statusMsg.textContent = `Done — ${eans.length} EAN${eans.length > 1 ? 's' : ''} processed.`;
-    renderResults(data);
+
+    if (!submitRes.ok) {
+      const err = await submitRes.json();
+      throw new Error(err.detail || `HTTP ${submitRes.status}`);
+    }
+
+    const { job_id, total } = await submitRes.json();
+    currentJobId = job_id;
+
+    // Store job_id in localStorage so user can reconnect if tab refreshes
+    localStorage.setItem('lastJobId', job_id);
+    localStorage.setItem('lastJobMarket', market);
+
+    // Poll for results every 3 seconds
+    let lastRenderedCount = 0;
+
+    pollInterval = setInterval(async () => {
+      try {
+        const pollRes = await fetch(`/job/${job_id}`);
+        if (!pollRes.ok) return;
+        const jobData = await pollRes.json();
+
+        // Update progress bar with real count
+        updateProgress(jobData.completed, jobData.total);
+        statusMsg.textContent = `${jobData.completed} of ${jobData.total} EANs complete…`;
+
+        // Render incrementally when new results arrive
+        if (jobData.results.length > lastRenderedCount) {
+          lastRenderedCount = jobData.results.length;
+          // Build a data object matching the shape renderResults expects
+          const renderData = {
+            market: jobData.market,
+            currency: jobData.currency,
+            results: jobData.results,
+            averages: jobData.averages,
+          };
+          renderResults(renderData, jobData.status === 'done');
+        }
+
+        if (jobData.status === 'done') {
+          clearInterval(pollInterval);
+          pollInterval = null;
+          lastData = {
+            market: jobData.market,
+            currency: jobData.currency,
+            results: jobData.results,
+            averages: jobData.averages,
+          };
+          updateProgress(jobData.total, jobData.total);
+          statusMsg.textContent = `Done — ${jobData.total} EAN${jobData.total > 1 ? 's' : ''} processed.`;
+          btn.disabled = false;
+          btn.classList.remove('loading');
+          btn.querySelector('.btn-text').textContent = 'Run Scraper';
+          setTimeout(() => { progressWrap.classList.remove('active'); }, 1200);
+          // Enable export buttons now job is complete
+          document.querySelectorAll('.btn-export').forEach(b => b.disabled = false);
+        }
+
+      } catch (pollErr) {
+        console.warn('Poll error:', pollErr);
+      }
+    }, 3000);
+
   } catch (e) {
-    clearInterval(pInterval);
-    progressStage.textContent = 'Error';
+    if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+    document.getElementById('progressStage').textContent = 'Error';
     statusMsg.textContent = `Error: ${e.message}`;
     resultsEl.innerHTML = `<div class="error-msg">${esc(e.message)}</div>`;
-  } finally {
     btn.disabled = false;
     btn.classList.remove('loading');
     btn.querySelector('.btn-text').textContent = 'Run Scraper';
-    setTimeout(() => { progressWrap.classList.remove('active'); }, 1200);
+    progressWrap.classList.remove('active');
   }
 }
 
-function renderResults(data) {
+// ---------------------------------------------------------------------------
+// Render — called incrementally as results arrive
+// ---------------------------------------------------------------------------
+function renderResults(data, isComplete) {
   const el = document.getElementById('results');
+  // Wipe and re-render both tables each poll cycle
+  // This is fast enough since DOM diffing is trivial vs network latency
   el.innerHTML = '';
   const summaryEl = document.createElement('div');
   const tableEl = document.createElement('div');
   el.appendChild(summaryEl);
   el.appendChild(tableEl);
-  renderSummaryTable(data, summaryEl);
-  renderConsolidatedTable(data, tableEl);
+  renderSummaryTable(data, summaryEl, isComplete);
+  renderConsolidatedTable(data, tableEl, isComplete);
 }
 
 function calcPerUnit(rsv, pack_format, multiplier) {
@@ -384,15 +419,15 @@ function getCurrSymbol(currency) {
   return { GBP: '£', EUR: '€', DKK: 'kr', PLN: 'zł' }[currency] || '';
 }
 
-function renderSummaryTable(data, el) {
+function renderSummaryTable(data, el, isComplete) {
   const results = data.results || [];
   const averages = data.averages || {};
   const currSymbol = getCurrSymbol(data.currency);
 
   let html = `<div class="summary-card">
     <div class="summary-title">
-      <span>Results Summary</span>
-      <button class="btn-export" onclick="exportSummaryCSV()">Export Summary CSV</button>
+      <span>Results Summary${!isComplete ? ' <span style="font-size:11px;font-weight:400;color:var(--text-muted);">(updating…)</span>' : ''}</span>
+      <button class="btn-export" ${isComplete ? '' : 'disabled'} onclick="exportSummaryCSV()">Export Summary CSV</button>
     </div>
     <div class="table-wrap"><table class="stable">
       <thead><tr>
@@ -433,8 +468,7 @@ function renderSummaryTable(data, el) {
   el.innerHTML = html;
 }
 
-function renderConsolidatedTable(data, el) {
-  el = el || document.getElementById('results');
+function renderConsolidatedTable(data, el, isComplete) {
   const results = data.results || [];
   const averages = data.averages || {};
   const currSymbol = getCurrSymbol(data.currency);
@@ -460,7 +494,7 @@ function renderConsolidatedTable(data, el) {
   let html = `<div class="results-card">`;
   html += `<div class="results-title" style="display:flex;align-items:center;">
     <span>Consolidated Pricing Table</span>
-    <button class="btn-export" onclick="exportCSV()">Export CSV</button>
+    <button class="btn-export" ${isComplete ? '' : 'disabled'} onclick="exportCSV()">Export CSV</button>
   </div>`;
   html += `<div class="table-wrap"><table class="ptable"><thead><tr>
     <th>EAN</th><th>Trade Unit EAN</th><th>Brand</th><th>Product Name</th>
@@ -517,13 +551,16 @@ function renderConsolidatedTable(data, el) {
   }
 
   if (groupedRows.length === 0 && noDataEans.length === 0) {
-    html += `<tr><td colspan="16" style="text-align:center;color:var(--text-muted);padding:24px;">No results</td></tr>`;
+    html += `<tr><td colspan="16" style="text-align:center;color:var(--text-muted);padding:24px;">Processing…</td></tr>`;
   }
 
   html += `</tbody></table></div></div>`;
   el.innerHTML = html;
 }
 
+// ---------------------------------------------------------------------------
+// CSV exports — only callable when job is complete (buttons disabled otherwise)
+// ---------------------------------------------------------------------------
 function exportSummaryCSV() {
   if (!lastData) return;
   const results = lastData.results || [];
@@ -547,14 +584,11 @@ function exportSummaryCSV() {
       else if (hasEAN && hasNameMatch) mqLabel = 'Mixed';
       else mqLabel = 'Name Match Only';
     }
-    rows.push([
-      ean, md.trade_unit_ean || '', productName,
+    rows.push([ean, md.trade_unit_ean||'', productName,
       avg.standard_avg != null ? currSymbol + avg.standard_avg : '',
       avg.total_avg != null ? currSymbol + avg.total_avg : '',
-      mqLabel
-    ].map(csvEsc).join(','));
+      mqLabel].map(csvEsc).join(','));
   }
-
   dlCSV(rows, `price-summary-${lastData.market}-${Date.now()}.csv`);
 }
 
@@ -575,25 +609,21 @@ function exportCSV() {
       for (const p of prices) {
         const per100 = p.per_unit_rsv || calcPerUnit(p.rsv_incl_vat, p.pack_format, 100) || '';
         const per1k = calcPerUnit(p.rsv_incl_vat, p.pack_format, 1000) || '';
-        rows.push([
-          result.ean, md.trade_unit_ean||'', md.brand||'', md.product_name||'',
+        rows.push([result.ean, md.trade_unit_ean||'', md.brand||'', md.product_name||'',
           p.vendor_name||'', p.market||'', p.currency||'',
           p.rsv_incl_vat||'', p.vat_info||'', p.promo_price||'',
           getConfidenceLabel(p.price_type_flag||''), getPriceTypeLabel(p.price_type_flag||''),
-          p.pack_format||'', per100, per1k, p.source_url||''
-        ].map(csvEsc).join(','));
+          p.pack_format||'', per100, per1k, p.source_url||''].map(csvEsc).join(','));
       }
     }
   }
-
   dlCSV(rows, `price-scrape-${lastData.market}-${Date.now()}.csv`);
 }
 
 function dlCSV(rows, filename) {
   const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
+  const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
 }
 
 function csvEsc(v) {
