@@ -228,6 +228,7 @@ select option { background: var(--surface-2); }
 let lastData = null;
 let currentJobId = null;
 let pollInterval = null;
+let inputEanOrder = [];
 
 function setTheme(mode) {
   localStorage.setItem('theme', mode);
@@ -240,7 +241,7 @@ function setTheme(mode) {
 // Flexible EAN parser — EAN can appear anywhere in the line
 // ---------------------------------------------------------------------------
 function parseEanLines(text) {
-  const eanRegex = /\b(\d{8}|\d{12,14})\b/;
+  const eanRegex = /(?<![0-9])(\d{8}|\d{12,14})(?![0-9])/;
   const eans = [];
   const productNames = {};
   const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
@@ -287,6 +288,7 @@ async function runScraper() {
   const market = document.getElementById('market').value;
   const eanText = document.getElementById('eans').value.trim();
   const { eans, productNames } = parseEanLines(eanText);
+  inputEanOrder = [...eans]; // preserve original input order
 
   if (!eans.length) { statusMsg.textContent = 'No valid EANs found. Enter at least one EAN.'; return; }
   if (eans.length > 150) { statusMsg.textContent = 'Max 150 EANs per request.'; return; }
@@ -435,7 +437,14 @@ function renderSummaryTable(data, el, isComplete) {
         <th>Avg RSV — Standard Retail</th><th>Avg RSV — Total Market</th><th>Match Quality</th>
       </tr></thead><tbody>`;
 
-  for (const result of results) {
+  const orderedResults = [...results].sort((a, b) => {
+    const ai = inputEanOrder.indexOf(a.ean);
+    const bi = inputEanOrder.indexOf(b.ean);
+    if (ai === -1) return 1;
+    if (bi === -1) return -1;
+    return ai - bi;
+  });
+  for (const result of orderedResults) {
     const ean = result.ean || '?';
     const md = result.master_data || {};
     const prices = result.prices || [];
@@ -475,7 +484,14 @@ function renderConsolidatedTable(data, el, isComplete) {
 
   let groupedRows = [], noDataEans = [];
 
-  for (const result of results) {
+  const orderedResults = [...results].sort((a, b) => {
+    const ai = inputEanOrder.indexOf(a.ean);
+    const bi = inputEanOrder.indexOf(b.ean);
+    if (ai === -1) return 1;
+    if (bi === -1) return -1;
+    return ai - bi;
+  });
+  for (const result of orderedResults) {
     const ean = result.ean || '?';
     const md = result.master_data || {};
     const prices = result.prices || [];
