@@ -6,7 +6,18 @@ services:
     buildCommand: bash build.sh
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     envVars:
+      # Pin the runtime. Render was defaulting to 3.14, which has no wheels for
+      # several common packages. 3.12 is the safe, well-supported choice.
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+
+      # Discovery engine. The pipeline CANNOT run without this.
+      - key: SERP_API_KEY
+        sync: false
+
+      # Optional: last-resort reader for pages with no structured data.
+      # The pipeline degrades gracefully without it.
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-3-flash-preview
+        value: gemini-2.5-flash-preview-05-20

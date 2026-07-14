@@ -781,15 +781,7 @@ async def debug_ean(ean: str, market: str = "UK", name: str = ""):
             parts = c.get("content", {}).get("parts", [])
             full_text = "\n".join(p["text"] for p in parts if "text" in p)
             debug_info["text_length"] = len(full_text)
-            debug_info["text_preview"] = full_text[:2000] if full_text else None
-            try:
-                parsed = parse_gemini_json(full_text)
-                debug_info["parse_ok"] = True
-                debug_info["parsed_status"] = parsed.get("status")
-                debug_info["parsed_price_count"] = len(parsed.get("prices", []))
-            except Exception as parse_err:
-                debug_info["parse_ok"] = False
-                debug_info["parse_error"] = str(parse_err)
+            debug_info["text_preview"] = full_text[:800] if full_text else None
         return debug_info
     except Exception as e:
         return {"error": str(e)}

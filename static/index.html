@@ -114,6 +114,10 @@ select option { background: var(--surface-2); }
 .flag-promo { background: var(--warn-bg); color: var(--warn); }
 .flag-niche, .flag-clearance, .flag-d2c { background: var(--warn-bg); color: var(--warn); }
 .flag-name-match { background: rgba(139,92,246,0.12); color: #a78bfa; }
+.flag-surplus { background: rgba(236,72,153,0.12); color: #f472b6; }
+.freshness { font-size: 11px; font-weight: 400; color: var(--text-muted); margin-left: 10px; }
+.evidence { border-bottom: 1px dotted var(--text-muted); cursor: help; }
+.lowconf { font-size: 10px; color: var(--warn); font-weight: 600; margin-left: 6px; }
 .flag-nodata { background: var(--error-bg); color: var(--error); }
 .flag-noncomp { background: rgba(148,163,184,0.12); color: #94a3b8; }
 .no-data-row td { color: var(--text-muted); font-style: italic; }
@@ -160,8 +164,8 @@ select option { background: var(--surface-2); }
         </div>
         <h4 style="margin-top:14px;">Price Type</h4>
         <div class="legend-items">
-          <div class="legend-item"><span class="flag flag-regular">EAN Match</span><p><strong>Matched by EAN barcode</strong> — the exact EAN was visible on the retailer page or search snippet.</p></div>
-          <div class="legend-item"><span class="flag flag-name-match">Name Match Only</span><p><strong>Matched by product name</strong> — EAN not visible. Matched using brand + product title + pack size.</p></div>
+          <div class="legend-item"><span class="flag flag-regular">EAN Match</span><p><strong>Verified EAN match</strong> — we fetched the retailer page ourselves and found the exact EAN in the page source. Not an AI claim: a check.</p></div>
+          <div class="legend-item"><span class="flag flag-name-match">Name Match Only</span><p><strong>Matched by product name</strong> — the price was read from a page we fetched, but the EAN was not present on it. Treat with more caution.</p></div>
           <div class="legend-item"><span class="flag flag-noncomp">Non-comparable</span><p><strong>Cannot calculate per-unit price</strong> — pack count not explicitly stated.</p></div>
           <div class="legend-item"><span class="flag flag-promo">Promo-only</span><p><strong>Promotional price only</strong> — no regular price visible at scrape time. RSV field will be empty.</p></div>
           <div class="legend-item"><span class="flag flag-clearance">Cross-border</span><p><strong>Found outside selected market</strong> — price shown in original local currency. Excluded from all averages.</p></div>
@@ -428,7 +432,7 @@ function renderSummaryTable(data, el, isComplete) {
 
   let html = `<div class="summary-card">
     <div class="summary-title">
-      <span>Results Summary${!isComplete ? ' <span style="font-size:11px;font-weight:400;color:var(--text-muted);">(updating…)</span>' : ''}</span>
+      <span>Results Summary${!isComplete ? ' <span style="font-size:11px;font-weight:400;color:var(--text-muted);">(updating…)</span>' : ''}<span class="freshness">${scrapeStamp(data)}</span></span>
       <button class="btn-export" ${isComplete ? '' : 'disabled'} onclick="exportSummaryCSV()">Export Summary CSV</button>
     </div>
     <div class="table-wrap"><table class="stable">
@@ -535,7 +539,7 @@ function renderConsolidatedTable(data, el, isComplete) {
         <td>${esc(r.vendor_name || '-')}</td>
         <td>${esc(r.market || data.market)}</td>
         <td>${esc(rowCurr)}</td>
-        <td class="price">${r.rsv_incl_vat ? rowCurrSym + esc(r.rsv_incl_vat) : '-'}</td>
+        <td class="price">${r.rsv_incl_vat ? `<span class="${r.price_evidence ? 'evidence' : ''}" title="${escA(evidenceTip(r))}">${rowCurrSym + esc(r.rsv_incl_vat)}</span>` : '-'}</td>
         <td>${esc(r.vat_info || '-')}</td>
         <td class="price">${r.promo_price ? rowCurrSym + esc(r.promo_price) : '-'}</td>
         <td><span class="flag ${getConfidenceClass(r.price_type_flag)}">${esc(getConfidenceLabel(r.price_type_flag))}</span></td>
@@ -552,6 +556,8 @@ function renderConsolidatedTable(data, el, isComplete) {
       let avgInner = `<div class="avg-row-inner"><div class="avg-label">Avg RSV — ${esc(group.ean)}</div>`;
       if (avg.standard_avg != null) avgInner += `<div class="avg-val-pair"><span>Standard Retail</span><strong>${currSymbol}${avg.standard_avg}</strong></div>`;
       if (avg.total_avg != null && avg.total_avg !== avg.standard_avg) avgInner += `<div class="avg-val-pair"><span>Total Market</span><strong>${currSymbol}${avg.total_avg}</strong></div>`;
+      if (avg.competitor_index) avgInner += `<div class="avg-val-pair"><span>Competitor (surplus)</span><strong>${currSymbol}${avg.competitor_index.surplus_median} &nbsp;<span style="color:#f472b6;">−${avg.competitor_index.discount_pct}%</span></strong></div>`;
+      if (avg.low_confidence) avgInner += `<div class="avg-val-pair"><span>Confidence</span><strong class="lowconf">LOW · only ${avg.count} source${avg.count===1?'':'s'}</strong></div>`;
       else if (avg.standard_avg == null && avg.total_avg != null) avgInner += `<div class="avg-val-pair"><span>Total Market</span><strong>${currSymbol}${avg.total_avg}</strong></div>`;
       avgInner += `</div>`;
       html += `<tr class="avg-row"><td colspan="16">${avgInner}</td></tr>`;
@@ -658,6 +664,7 @@ function shortenUrl(url) {
 function getConfidenceLabel(flag) {
   if (!flag) return '-';
   const f = flag.toLowerCase();
+  if (f.includes('surplus')) return 'Competitor';
   if (f.includes('clearance') || f.includes('marketplace') || f.includes('cross-border')) return 'Others';
   return 'Trusted';
 }
@@ -665,6 +672,8 @@ function getConfidenceClass(flag) { return getConfidenceLabel(flag) === 'Trusted
 function getPriceTypeLabel(flag) {
   if (!flag) return '-';
   const f = flag.toLowerCase();
+  if (f.includes('surplus')) return 'Surplus (competitor)';
+  if (f.includes('out of stock')) return 'Out of stock';
   if (f.includes('cross-border')) return 'Cross-border';
   if (f.includes('name match')) return 'Name Match Only';
   if (f.includes('non-comparable') || f === 'non-comparable') return 'Non-comparable';
@@ -673,11 +682,36 @@ function getPriceTypeLabel(flag) {
 }
 function getPriceTypeClass(flag) {
   const l = getPriceTypeLabel(flag);
+  if (l === 'Surplus (competitor)') return 'flag-surplus';
+  if (l === 'Out of stock') return 'flag-noncomp';
   if (l === 'Cross-border') return 'flag-clearance';
   if (l === 'Name Match Only') return 'flag-name-match';
   if (l === 'Non-comparable') return 'flag-noncomp';
   if (l === 'Promo-only') return 'flag-promo';
   return 'flag-regular';
+}
+
+// Answers the team's "what timeframe does this use?" — it is now simply: just now.
+// Every price was read from a page we fetched live during this run.
+function scrapeStamp(data) {
+  const rows = (data.results||[]).flatMap(r => r.prices||[]);
+  const stamps = rows.map(p => p.scraped_at).filter(Boolean).sort();
+  if (!stamps.length) return '';
+  const d = new Date(stamps[stamps.length-1]);
+  if (isNaN(d)) return '';
+  const ageH = (Date.now() - d.getTime()) / 3600000;
+  const tag = ageH <= 24 ? 'live' : (ageH <= 168 ? 'stale' : 'expired');
+  return `Scraped ${d.toLocaleString(undefined,{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})} · ${tag}`;
+}
+
+// The literal text we read the price out of. Hover the price to audit it.
+function evidenceTip(r) {
+  const bits = [];
+  if (r.price_evidence) bits.push('Read from page: "' + r.price_evidence + '"');
+  if (r.parse_method)   bits.push('Method: ' + r.parse_method);
+  if (r.scraped_at)     bits.push('Scraped: ' + new Date(r.scraped_at).toLocaleString());
+  if (r.ean_on_page === false) bits.push('EAN not found on page');
+  return bits.join('\n') || 'No evidence recorded';
 }
 
 function esc(s) { const d = document.createElement('div'); d.textContent = s||''; return d.innerHTML; }
