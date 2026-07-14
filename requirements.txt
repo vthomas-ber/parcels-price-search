@@ -3,4 +3,17 @@ uvicorn>=0.30.6
 httpx>=0.28.1
 pydantic>=2.9.2
 beautifulsoup4>=4.12.3
-lxml>=5.3.0
+
+# beautifulsoup4 is the line the last deploy was missing. The repo's
+# requirements.txt was never updated, so pip installed the old set, reported
+# success, and main.py then crashed at startup on `import bs4`.
+#
+# google-genai is gone: Gemini no longer performs grounded search. It is now
+# only a last-resort reader of page text we have already fetched, called over
+# plain REST from price_pipeline.py.
+#
+# lxml is intentionally absent. It is a C extension, and Render defaults to a
+# Python version with patchy wheel coverage, so pinning it invites a
+# compile-from-source failure on some future deploy. price_pipeline.py uses
+# lxml if it is importable and falls back to the stdlib html.parser otherwise.
+# Nothing here needs a compiler.
