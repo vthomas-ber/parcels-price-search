@@ -470,7 +470,7 @@ def parse_gemini_json(text: str) -> dict:
 
 async def call_gemini_rest(ean: str, market: str, prompt: str) -> dict:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}}
+    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1, "thinkingConfig": {"thinkingLevel": "LOW"}}}
     params = {"key": GEMINI_API_KEY}
     async with httpx.AsyncClient() as client:
         logger.info(f"[{ean}] REST API call to {GEMINI_MODEL}...")
@@ -492,7 +492,7 @@ async def call_gemini_rest(ean: str, market: str, prompt: str) -> dict:
 
 async def call_gemini_sdk(ean: str, market: str, prompt: str) -> dict:
     client = genai.Client(api_key=GEMINI_API_KEY)
-    config = types.GenerateContentConfig(temperature=0.1)
+    config = types.GenerateContentConfig(temperature=0.1, thinking_config=types.ThinkingConfig(thinking_level="LOW"))
     def _call():
         return client.models.generate_content(model=GEMINI_MODEL, contents=prompt, config=config)
     logger.info(f"[{ean}] SDK call to {GEMINI_MODEL}...")
@@ -763,7 +763,7 @@ async def debug_ean(ean: str, market: str = "UK", name: str = ""):
     debug_info["prompt_length"] = len(prompt)
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}}
+    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1, "thinkingConfig": {"thinkingLevel": "LOW"}}}
     try:
         async with httpx.AsyncClient() as client:
             res = await client.post(url, json=payload, params={"key": GEMINI_API_KEY}, timeout=120.0)
@@ -781,7 +781,16 @@ async def debug_ean(ean: str, market: str = "UK", name: str = ""):
             parts = c.get("content", {}).get("parts", [])
             full_text = "\n".join(p["text"] for p in parts if "text" in p)
             debug_info["text_length"] = len(full_text)
-            debug_info["text_preview"] = full_text[:800] if full_text else None
+            debug_info["text_preview"] = full_text[:2000] if full_text else None
+            try:
+                parsed = parse_gemini_json(full_text)
+                debug_info["parse_ok"] = True
+                debug_info["parsed_status"] = parsed.get("status")
+                debug_info["parsed_price_count"] = len(parsed.get("prices", []))
+            except Exception as parse_err:
+                debug_info["parse_ok"] = False
+                debug_info["parse_error"] = str(parse_err)
         return debug_info
     except Exception as e:
-        return {"error": str(e)}
+        debug_info["error"] = f"{type(e).__name__}: {e}" if str(e) else f"{type(e).__name__} (no message — likely a timeout)"
+        return debug_info
