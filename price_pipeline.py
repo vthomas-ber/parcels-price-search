@@ -60,6 +60,23 @@ from bs4 import BeautifulSoup
 
 logger = logging.getLogger("price-pipeline")
 
+# HTML parser selection.
+# lxml is a C extension with no wheels on newer CPython releases; when pip has
+# to build it from source it can fail and take the whole install down with it
+# (which is how a missing lxml surfaced as "No module named 'bs4'" on Render).
+# Python's built-in html.parser is pure-Python, always present, and plenty fast
+# for product pages. We use lxml only if it happens to be importable.
+try:
+    import lxml  # noqa: F401
+    HTML_PARSER = "lxml"
+except ImportError:
+    HTML_PARSER = "html.parser"
+logger.info("HTML parser: %s", HTML_PARSER)
+
+
+def soup(markup: str) -> BeautifulSoup:
+    return BeautifulSoup(markup or "", HTML_PARSER)
+
 SERP_API_KEY = os.getenv("SERP_API_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-preview-05-20")
@@ -373,7 +390,7 @@ async def fetch(client: httpx.AsyncClient, url: str, market: str) -> Optional[Fe
     try:
         r = await client.get(url, headers=headers, follow_redirects=True, timeout=FETCH_TIMEOUT)
         html = r.text or ""
-        text = BeautifulSoup(html, "lxml").get_text(" ", strip=True) if html else ""
+        text = soup(html).get_text(" ", strip=True) if html else ""
         return Fetched(str(r.url), r.status_code, html, text,
                        datetime.now(timezone.utc).isoformat(timespec="seconds"),
                        r.headers.get("last-modified"))
@@ -387,7 +404,7 @@ async def fetch(client: httpx.AsyncClient, url: str, market: str) -> Optional[Fe
 # ---------------------------------------------------------------------------
 
 def _iter_jsonld(html: str):
-    for tag in BeautifulSoup(html, "lxml").find_all("script", type="application/ld+json"):
+    for tag in soup(html).find_all("script", type="application/ld+json"):
         try:
             data = json.loads(tag.string or "{}")
         except Exception:
@@ -445,18 +462,18 @@ def parse_jsonld(f: Fetched) -> Optional[dict]:
 
 
 def parse_meta(f: Fetched) -> Optional[dict]:
-    soup = BeautifulSoup(f.html, "lxml")
+    doc = soup(f.html)
     for attrs in ({"property": "product:price:amount"},
                   {"property": "og:price:amount"},
                   {"itemprop": "price"}):
-        tag = soup.find("meta", attrs=attrs) or soup.find(attrs=attrs)
+        tag = doc.find("meta", attrs=attrs) or doc.find(attrs=attrs)
         if not tag:
             continue
         price = parse_decimal(tag.get("content") or tag.get_text())
         if price is None:
             continue
-        cur = (soup.find("meta", attrs={"property": "product:price:currency"})
-               or soup.find("meta", attrs={"property": "og:price:currency"}))
+        cur = (doc.find("meta", attrs={"property": "product:price:currency"})
+               or doc.find("meta", attrs={"property": "og:price:currency"}))
         return {
             "price": price, "currency": cur.get("content") if cur else None,
             "gtin": "", "name": "", "brand": "",
@@ -487,9 +504,9 @@ def parse_css(f: Fetched, domain: str) -> Optional[dict]:
     for dom, sels in CSS_SELECTORS.items():
         if dom not in domain:
             continue
-        soup = BeautifulSoup(f.html, "lxml")
+        doc = soup(f.html)
         for sel in sels:
-            el = soup.select_one(sel)
+            el = doc.select_one(sel)
             if not el:
                 continue
             price = parse_decimal(el.get("content") or el.get_text())
@@ -563,7 +580,6 @@ def find_price_evidence(f: Fetched, price: float, currency: str) -> str:
 
     This is what makes "tool shows 1.29, Foodello shows 3.26" impossible.
     """
-    hay = f"{f.text} {f.html}"
     ip = int(price)
     cents = round((price - ip) * 100)
 
@@ -577,15 +593,20 @@ def find_price_evidence(f: Fetched, price: float, currency: str) -> str:
         variants |= {f"{ip},-", f"{ip},00", f"{ip}.00"}
 
     tokens = CURRENCY_TOKENS.get(currency, [])
-    for v in sorted(variants, key=len, reverse=True):
-        idx = hay.find(v)
-        while idx != -1:
-            window = hay[max(0, idx - 30): idx + len(v) + 30]
-            # Require a currency marker nearby, else we could match a weight,
-            # a review count, or an unrelated "1.99" elsewhere on the page.
-            if any(tok in window for tok in tokens):
-                return " ".join(window.split())[:120]
-            idx = hay.find(v, idx + 1)
+
+    # Search VISIBLE TEXT first, then raw HTML. Both prove the price is on the
+    # page, but a human auditing the tooltip needs to see what a shopper sees
+    # ("100g (1 kg = 22,90 €) 2,29 €"), not a JSON-LD blob.
+    for hay in (f.text, f.html):
+        for v in sorted(variants, key=len, reverse=True):
+            idx = hay.find(v)
+            while idx != -1:
+                window = hay[max(0, idx - 30): idx + len(v) + 30]
+                # Require a currency marker nearby, else we could match a weight,
+                # a review count, or an unrelated "1.99" elsewhere on the page.
+                if any(tok in window for tok in tokens):
+                    return " ".join(window.split())[:120]
+                idx = hay.find(v, idx + 1)
     return ""
 
 
