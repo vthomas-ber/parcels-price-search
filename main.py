@@ -740,16 +740,35 @@ async def health():
 
 
 @app.get("/debug/{ean}")
-async def debug_ean(ean: str, market: str = "UK"):
+async def debug_ean(ean: str, market: str = "UK", name: str = ""):
     if not GEMINI_API_KEY:
         return {"error": "No API key"}
-    prompt = build_scrape_prompt(ean, market.upper())
+
+    async with httpx.AsyncClient() as client:
+        ean_search_identity, go_upc_identity = await asyncio.gather(
+            lookup_ean_search(ean, client), lookup_go_upc(ean, client)
+        )
+        ean_identity_sources = {"EAN-Search.org": ean_search_identity, "Go-UPC": go_upc_identity}
+        search_name = name or ean_search_identity.get("name", "") or go_upc_identity.get("name", "")
+        serp_phase_urls = await serp_discover_urls(ean, market.upper(), search_name, client)
+
+    debug_info = {
+        "ean_search_match": ean_search_identity or None,
+        "go_upc_match": go_upc_identity or None,
+        "serp_phase_counts": {k: len(v) for k, v in serp_phase_urls.items()},
+        "serp_configured": bool(SERP_API_KEY),
+    }
+
+    prompt = build_scrape_prompt(ean, market.upper(), name, ean_identity_sources, serp_phase_urls)
+    debug_info["prompt_length"] = len(prompt)
+
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
     payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}}
     try:
         async with httpx.AsyncClient() as client:
             res = await client.post(url, json=payload, params={"key": GEMINI_API_KEY}, timeout=120.0)
-        debug_info = {"model": GEMINI_MODEL, "http_status": res.status_code}
+        debug_info["model"] = GEMINI_MODEL
+        debug_info["http_status"] = res.status_code
         if res.status_code != 200:
             debug_info["error"] = res.text[:500]
             return debug_info
