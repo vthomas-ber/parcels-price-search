@@ -15,7 +15,7 @@ logger = logging.getLogger("price-scraper")
 
 # --- Configuration ---
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-preview-05-20")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3-flash-preview")
 EAN_SEARCH_TOKEN = os.getenv("EAN_SEARCH_TOKEN", "")
 SERP_API_KEY = os.getenv("SERP_API_KEY", "")
 GO_UPC_API_KEY = os.getenv("GO_UPC_API_KEY", "")
@@ -781,7 +781,16 @@ async def debug_ean(ean: str, market: str = "UK", name: str = ""):
             parts = c.get("content", {}).get("parts", [])
             full_text = "\n".join(p["text"] for p in parts if "text" in p)
             debug_info["text_length"] = len(full_text)
-            debug_info["text_preview"] = full_text[:800] if full_text else None
+            debug_info["text_preview"] = full_text[:2000] if full_text else None
+            try:
+                parsed = parse_gemini_json(full_text)
+                debug_info["parse_ok"] = True
+                debug_info["parsed_status"] = parsed.get("status")
+                debug_info["parsed_price_count"] = len(parsed.get("prices", []))
+            except Exception as parse_err:
+                debug_info["parse_ok"] = False
+                debug_info["parse_error"] = str(parse_err)
         return debug_info
     except Exception as e:
-        return {"error": str(e)}
+        debug_info["error"] = f"{type(e).__name__}: {e}" if str(e) else f"{type(e).__name__} (no message — likely a timeout)"
+        return debug_info
