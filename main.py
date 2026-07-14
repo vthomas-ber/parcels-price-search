@@ -288,23 +288,36 @@ For each URL above: visit it, confirm the product matches LOCKED identity, extra
 STEP 0 — MANDATORY IDENTITY LOCK (do this FIRST, before any price search)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Before searching for prices, you MUST establish what product this EAN belongs to.
-{identity_block}{user_name_block}
-Also search for "{ean}" on ALL of these sources to confirm or supplement:
-- openfoodfacts.org
-- barcodelookup.com
-- ean-search.org
-- buycott.com
-- upcitemdb.com
+Work through these identity sources IN ORDER. Do not stop until you reach one that succeeds, or exhaust all four.
 
-From these searches, extract and lock in:
-  LOCKED_BRAND     = exact brand name (from databases or user input)
-  LOCKED_NAME      = user-supplied name if provided above, otherwise exact product name from databases
-  LOCKED_SIZE      = exact pack size / weight / volume (from databases or user input)
+SOURCE 1 — EAN database lookup:
+{identity_block if identity_block else "  (no match returned by the EAN database for this EAN)"}
+SOURCE 2 — user-supplied name:
+{user_name_block if user_name_block else "  (no product name was supplied by the user)"}
+SOURCE 3 — live retailer search results already fetched below:
+  The URLs in Phase 1-4 below were fetched by searching for the literal EAN "{ean}" on retailer sites.
+  If the EAN "{ean}" appears verbatim in any URL, title, or snippet in Phase 1 or Phase 2 below, that page
+  is itself sufficient identity confirmation (this is Rule A — exact EAN match). Visit that page and use it
+  to derive LOCKED_BRAND, LOCKED_NAME, and LOCKED_SIZE. You do NOT need a database or user-supplied name if
+  this source succeeds.
+{serp_block if serp_block else "  (no live retailer URLs were pre-fetched for this EAN)"}
+SOURCE 4 — your own web search:
+  Only if Sources 1-3 all failed to establish identity, search for "{ean}" yourself on:
+  - openfoodfacts.org
+  - barcodelookup.com
+  - ean-search.org
+  - buycott.com
+  - upcitemdb.com
+
+From whichever source succeeds first, extract and lock in:
+  LOCKED_BRAND     = exact brand name (from databases, user input, or a matched retailer page)
+  LOCKED_NAME      = user-supplied name if provided, otherwise exact product name from the source that matched
+  LOCKED_SIZE      = exact pack size / weight / volume (from databases, user input, or a matched retailer page)
   LOCKED_TRADE_EAN = trade unit / case EAN (GTIN-14 or outer barcode) if found, otherwise empty string
 
-CRITICAL: If two or more sources agree on the same product identity, that identity is confirmed.
-If sources conflict or return no results but a user-supplied name was provided, use the user-supplied name and proceed.
-If no user name was provided and sources conflict or return no results, set ean_valid = false and return status "no_data" immediately.
+CRITICAL: Only set ean_valid = false and return status "no_data" immediately if ALL FOUR sources above
+(EAN database, user-supplied name, live retailer search results, and your own web search) fail to establish
+a product identity. Do not bail out after checking only one or two sources — work through all four first.
 
 A WRONG PRODUCT IS A CRITICAL FAILURE. Returning no_data is always preferable to returning prices for the wrong product.
 You must confirm: "EAN {ean} = [LOCKED_BRAND] [LOCKED_NAME] [LOCKED_SIZE]" before continuing.
@@ -313,7 +326,8 @@ You must confirm: "EAN {ean} = [LOCKED_BRAND] [LOCKED_NAME] [LOCKED_SIZE]" befor
 STEP 1 — PRICE SEARCH (only after identity is locked)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Now search for prices using ONLY the confirmed LOCKED_BRAND + LOCKED_NAME + LOCKED_SIZE.
-{serp_block}
+If you already found and visited a matching page under SOURCE 3 above, reuse that price instead of re-searching.
+
 PHASE 1 — GOLDEN WEBSITES:
 Search for the EAN "{ean}" on: {golden_str}
 Also try: {site_queries}
