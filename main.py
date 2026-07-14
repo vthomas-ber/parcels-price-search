@@ -257,7 +257,6 @@ def build_scrape_prompt(ean: str, market: str, user_name: str = "", ean_identity
     golden = GOLDEN_SITES.get(market_upper, [])
     golden_str = ", ".join(golden)
     currency = CURRENCIES.get(market_upper, "unknown")
-    site_queries = " OR ".join([f"site:{s}" for s in golden])
     local_set = LOCAL_MARKETS.get(market_upper, {market_upper})
     market_label = "DE and AT (Germany and Austria combined)" if market_upper == "DE_AT" else market_upper
 
@@ -292,11 +291,19 @@ If the database name differs from the user-supplied name, the user-supplied name
     serp_block = ""
     if serp_phase_urls:
         def fmt_urls(phase_list):
-            return "\n".join(f"  - {r['url']}  [{r['title'][:60]}]" for r in phase_list[:15]) if phase_list else "  (none found)"
+            if not phase_list:
+                return "  (none found)"
+            return "\n".join(
+                f"  - {r['url']}\n    title:   {r['title'][:100]}\n    snippet: {r.get('snippet', '')[:200]}"
+                for r in phase_list[:15]
+            )
         serp_block = f"""
-LIVE RETAILER URLS FROM REAL-TIME SEARCH — use these as your primary source for price extraction.
-These are fresh URLs from Google's current index. Visit each one to extract prices.
-DO NOT fabricate prices — only record prices you find on these pages.
+LIVE RETAILER RESULTS FROM REAL-TIME SEARCH — this is your ONLY source of retailer data.
+You have no browsing or search tool of your own. You cannot visit these URLs or fetch their live content.
+Extract prices ONLY from the title/snippet text shown below for each entry.
+DO NOT fabricate a price, and DO NOT use general/training knowledge to guess a price — if no price is
+visible in the snippet text for an entry, do not record a price for it (you may still note the entry
+exists, but leave rsv_incl_vat empty rather than inventing a number).
 
 Phase 1 — Golden retailer pages:
 {fmt_urls(serp_phase_urls.get('phase1', []))}
@@ -309,8 +316,6 @@ Phase 3 — Niche / D2C / specialist pages:
 
 Phase 4 — Cross-border / global pages (record original currency and country):
 {fmt_urls(serp_phase_urls.get('phase4', []))}
-
-For each URL above: visit it, confirm the product matches LOCKED identity, extract the price if present.
 """
 
     return f"""You are a precision price-scraping agent. Your task is to find current retail prices for EAN barcode {ean} in market {market_label} (currency: {currency}).
@@ -319,83 +324,76 @@ For each URL above: visit it, confirm the product matches LOCKED identity, extra
 STEP 0 — MANDATORY IDENTITY LOCK (do this FIRST, before any price search)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Before searching for prices, you MUST establish what product this EAN belongs to.
-Work through these identity sources IN ORDER. Do not stop until you reach one that succeeds, or exhaust all four.
+You have NO search or browsing tool — every fact available to you is already provided in this prompt.
+Work through these identity sources IN ORDER. Do not stop until you reach one that succeeds, or exhaust all three.
 
 SOURCE 1 — EAN database lookup (EAN-Search.org and Go-UPC, queried directly, not via web search):
 {identity_block if identity_block else "  (no match returned by either EAN database for this EAN)"}
 SOURCE 2 — user-supplied name:
 {user_name_block if user_name_block else "  (no product name was supplied by the user)"}
 SOURCE 3 — live retailer search results already fetched below:
-  The URLs in Phase 1-4 below were fetched by searching for the literal EAN "{ean}" on retailer sites.
-  If the EAN "{ean}" appears verbatim in any URL, title, or snippet in Phase 1 or Phase 2 below, that page
-  is itself sufficient identity confirmation (this is Rule A — exact EAN match). Visit that page and use it
-  to derive LOCKED_BRAND, LOCKED_NAME, and LOCKED_SIZE. You do NOT need a database or user-supplied name if
-  this source succeeds.
-{serp_block if serp_block else "  (no live retailer URLs were pre-fetched for this EAN)"}
-SOURCE 4 — your own web search:
-  Only if Sources 1-3 all failed to establish identity, search for "{ean}" yourself on:
-  - openfoodfacts.org
-  - barcodelookup.com
-  - ean-search.org
-  - buycott.com
-  - upcitemdb.com
+  The entries in Phase 1-4 below were fetched by searching for the literal EAN "{ean}" (and, where available,
+  the product name) on retailer sites. If the EAN "{ean}" appears verbatim in the URL, title, or snippet text
+  of any Phase 1 or Phase 2 entry, that entry is itself sufficient identity confirmation (this is Rule A —
+  exact EAN match). Use its title/snippet text to derive LOCKED_BRAND, LOCKED_NAME, and LOCKED_SIZE. You do
+  NOT need a database or user-supplied name if this source succeeds.
+{serp_block if serp_block else "  (no live retailer results were pre-fetched for this EAN)"}
 
 From whichever source succeeds first, extract and lock in:
-  LOCKED_BRAND     = exact brand name (from databases, user input, or a matched retailer page)
+  LOCKED_BRAND     = exact brand name (from databases, user input, or a matched retailer entry)
   LOCKED_NAME      = user-supplied name if provided, otherwise exact product name from the source that matched
-  LOCKED_SIZE      = exact pack size / weight / volume (from databases, user input, or a matched retailer page)
+  LOCKED_SIZE      = exact pack size / weight / volume (from databases, user input, or a matched retailer entry)
   LOCKED_TRADE_EAN = trade unit / case EAN (GTIN-14 or outer barcode) if found, otherwise empty string
 
-CRITICAL: Only set ean_valid = false and return status "no_data" immediately if ALL FOUR sources above
-(EAN database, user-supplied name, live retailer search results, and your own web search) fail to establish
-a product identity. Do not bail out after checking only one or two sources — work through all four first.
+CRITICAL: Only set ean_valid = false and return status "no_data" immediately if ALL THREE sources above
+(EAN database, user-supplied name, live retailer search results) fail to establish a product identity.
+Do not bail out after checking only one or two sources — work through all three first. Do not attempt to
+identify the product from general/training knowledge alone — that risks locking the wrong product.
 
 A WRONG PRODUCT IS A CRITICAL FAILURE. Returning no_data is always preferable to returning prices for the wrong product.
 You must confirm: "EAN {ean} = [LOCKED_BRAND] [LOCKED_NAME] [LOCKED_SIZE]" before continuing.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-STEP 1 — PRICE SEARCH (only after identity is locked)
+STEP 1 — PRICE EXTRACTION (only after identity is locked)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Now search for prices using ONLY the confirmed LOCKED_BRAND + LOCKED_NAME + LOCKED_SIZE.
-If you already found and visited a matching page under SOURCE 3 above, reuse that price instead of re-searching.
+You have NO search or browsing tool. The LIVE RETAILER RESULTS block above (Phase 1-4, already fetched via
+real-time search) is your ONLY source of retailer data — review every entry in it using ONLY the confirmed
+LOCKED_BRAND + LOCKED_NAME + LOCKED_SIZE. Do not search, browse, or recall prices from general knowledge.
 
-PHASE 1 — GOLDEN WEBSITES:
-Search for the EAN "{ean}" on: {golden_str}
-Also try: {site_queries}
-Record ALL valid results. Then CONTINUE to Phase 2.
+PHASE 1 — GOLDEN WEBSITES ({golden_str}):
+Review every Phase 1 entry above. Apply MATCHING RULES below; record a price row only where a price is
+visible in that entry's title/snippet text.
 
 PHASE 2 — EXTENDED RETAILERS:
-Search "{ean}" on any national grocery chain, health food store, pet store, or specialist retailer in {market_label}.
-EXCLUDE: Amazon marketplace, eBay random sellers, Bol.com third-party.
-Record ALL valid results. Then CONTINUE to Phase 3.
+Review every Phase 2 entry above (national grocery chains, health food stores, pet stores, specialist
+retailers in {market_label}). EXCLUDE: Amazon marketplace, eBay random sellers, Bol.com third-party.
 
 PHASE 3 — NICHE / CLEARANCE / D2C:
-Search for the EAN and/or LOCKED product name on specialist retailers, brand D2C sites, clearance grocers in {market_label}.
+Review every Phase 3 entry above (specialist retailers, brand D2C sites, clearance grocers in {market_label}).
 Flag appropriately as [Niche], [Clearance], or [D2C].
 
-PHASE 4 — GLOBAL CROSS-BORDER SEARCH (always run this phase after Phases 1-3):
-Search globally for LOCKED_BRAND + LOCKED_NAME + LOCKED_SIZE with no market restriction.
-Include international retailers across all countries: Carrefour, Albert Heijn, Walmart, Costco, Metro Cash & Carry, Faire, Ankorstore, and the brand's own D2C site globally.
-EXCLUDE from Phase 4: any retailer already found in Phases 1-3, and any retailer in these local markets: {', '.join(local_set)}.
+PHASE 4 — GLOBAL CROSS-BORDER:
+Review every Phase 4 entry above (international retailers, no market restriction).
+EXCLUDE from Phase 4: any retailer already captured in Phases 1-3, and any retailer in these local markets: {', '.join(local_set)}.
 For each Phase 4 result:
   - Record the original local price as found — do NOT convert currencies
   - Record the actual local currency in the currency field (e.g. "EUR", "GBP", "PLN", "DKK")
   - Record the actual country where the price was found in the market field (e.g. "DE", "FR", "NL", "UK")
   - Flag all Phase 4 results as [Cross-border]
   - Apply all standard matching rules and BLOCKED SOURCES rule
-Do NOT duplicate results already found in Phases 1-3.
+Do NOT duplicate results already captured in Phases 1-3.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 MATCHING RULES — apply to EVERY result before including it
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Rule A — Explicit EAN: The exact EAN {ean} AND the price must both be visible in the same search snippet or on the same product page.
+Rule A — Explicit EAN: The exact EAN {ean} AND the price must both be visible in the same title/snippet text entry.
 Rule B — Double Match: If EAN not visible, ALL THREE must match exactly: Brand = LOCKED_BRAND, Pack size = LOCKED_SIZE, Product name = LOCKED_NAME.
 
 DISCARD any result that fails both Rule A and Rule B.
 DISCARD any result where product name or brand does not match LOCKED_BRAND / LOCKED_NAME.
 Results matched by name only (not EAN) must be flagged [Name Match Only].
-source_url MUST be a direct product page URL. If only a search results URL is available, leave source_url empty.
-The product name, price, and source_url must all come from the same page.
+source_url MUST be the direct URL of the entry the price/name was extracted from.
+The product name, price, and source_url must all come from the same entry's title/snippet text.
 BLOCKED SOURCES: Do NOT include results from Amazon (any domain) or eBay (any domain). Discard entirely.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -442,7 +440,7 @@ Return ONLY a valid JSON object. NO markdown, NO code blocks, NO explanation bef
 
 Include EVERY valid source found across ALL phases. Aim for multiple rows per EAN.
 If no prices found after exhausting all phases, return status "no_data" with empty prices array.
-Search THOROUGHLY — execute at least 8-10 different search queries before concluding no data."""
+Review EVERY entry in every phase above before concluding no data — do not stop at the first one checked."""
 
 
 def parse_gemini_json(text: str) -> dict:
@@ -472,7 +470,7 @@ def parse_gemini_json(text: str) -> dict:
 
 async def call_gemini_rest(ean: str, market: str, prompt: str) -> dict:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    payload = {"contents": [{"parts": [{"text": prompt}]}], "tools": [{"google_search": {}}], "generationConfig": {"temperature": 0.1}}
+    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}}
     params = {"key": GEMINI_API_KEY}
     async with httpx.AsyncClient() as client:
         logger.info(f"[{ean}] REST API call to {GEMINI_MODEL}...")
@@ -489,18 +487,12 @@ async def call_gemini_rest(ean: str, market: str, prompt: str) -> dict:
         if not response_text:
             raise Exception(f"Empty response (finish={candidate.get('finishReason', 'unknown')})")
         logger.info(f"[{ean}] Got {len(response_text)} chars from REST API")
-        grounding_urls = []
-        for chunk in candidate.get("groundingMetadata", {}).get("groundingChunks", []):
-            uri = chunk.get("web", {}).get("uri")
-            if uri: grounding_urls.append(uri)
-        queries = candidate.get("groundingMetadata", {}).get("webSearchQueries", [])
-        if queries: logger.info(f"[{ean}] Gemini searched: {queries}")
-        return {"text": response_text, "grounding_urls": grounding_urls}
+        return {"text": response_text}
 
 
 async def call_gemini_sdk(ean: str, market: str, prompt: str) -> dict:
     client = genai.Client(api_key=GEMINI_API_KEY)
-    config = types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0.1)
+    config = types.GenerateContentConfig(temperature=0.1)
     def _call():
         return client.models.generate_content(model=GEMINI_MODEL, contents=prompt, config=config)
     logger.info(f"[{ean}] SDK call to {GEMINI_MODEL}...")
@@ -524,16 +516,7 @@ async def call_gemini_sdk(ean: str, market: str, prompt: str) -> dict:
         except Exception: pass
         raise Exception(f"Empty SDK response (finish={finish})")
     logger.info(f"[{ean}] Got {len(response_text)} chars from SDK")
-    grounding_urls = []
-    try:
-        gm = response.candidates[0].grounding_metadata
-        if gm and hasattr(gm, 'grounding_chunks'):
-            for chunk in (gm.grounding_chunks or []):
-                if hasattr(chunk, 'web') and chunk.web and hasattr(chunk.web, 'uri'):
-                    grounding_urls.append(chunk.web.uri)
-    except Exception:
-        pass
-    return {"text": response_text, "grounding_urls": grounding_urls}
+    return {"text": response_text}
 
 
 async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dict:
@@ -567,14 +550,13 @@ async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dic
         try:
             raw = await method_fn()
             response_text = raw["text"]
-            grounding_urls = raw.get("grounding_urls", [])
             result = parse_gemini_json(response_text)
             result["ean"] = ean
 
             md = result.get("master_data", {})
             product_name = md.get("product_name", "") or search_name
 
-            all_candidate_urls = all_serp_urls + grounding_urls
+            all_candidate_urls = all_serp_urls
             if result.get("prices"):
                 for price_entry in result["prices"]:
                     if not price_entry.get("source_url"):
@@ -763,7 +745,7 @@ async def debug_ean(ean: str, market: str = "UK"):
         return {"error": "No API key"}
     prompt = build_scrape_prompt(ean, market.upper())
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    payload = {"contents": [{"parts": [{"text": prompt}]}], "tools": [{"google_search": {}}], "generationConfig": {"temperature": 0.1}}
+    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}}
     try:
         async with httpx.AsyncClient() as client:
             res = await client.post(url, json=payload, params={"key": GEMINI_API_KEY}, timeout=120.0)
@@ -781,9 +763,6 @@ async def debug_ean(ean: str, market: str = "UK"):
             full_text = "\n".join(p["text"] for p in parts if "text" in p)
             debug_info["text_length"] = len(full_text)
             debug_info["text_preview"] = full_text[:800] if full_text else None
-            gm = c.get("groundingMetadata", {})
-            debug_info["search_queries"] = gm.get("webSearchQueries", [])
-            debug_info["grounding_chunks"] = len(gm.get("groundingChunks", []))
         return debug_info
     except Exception as e:
         return {"error": str(e)}
