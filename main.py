@@ -18,6 +18,7 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-preview-05-20")
 EAN_SEARCH_TOKEN = os.getenv("EAN_SEARCH_TOKEN", "")
 SERP_API_KEY = os.getenv("SERP_API_KEY", "")
+GO_UPC_API_KEY = os.getenv("GO_UPC_API_KEY", "")
 
 try:
     from google import genai
@@ -105,6 +106,28 @@ async def lookup_ean_search(ean: str, client: httpx.AsyncClient) -> dict:
                     return {"name": name, "brand": item.get("brand", ""), "category": item.get("categoryName", ""), "image": item.get("image", "")}
     except Exception as e:
         logger.warning(f"[{ean}] EAN-Search failed: {e}")
+    return {}
+
+
+# ---------------------------------------------------------------------------
+# Go-UPC
+# ---------------------------------------------------------------------------
+async def lookup_go_upc(ean: str, client: httpx.AsyncClient) -> dict:
+    if not GO_UPC_API_KEY:
+        return {}
+    try:
+        url = f"https://go-upc.com/api/v1/code/{ean}"
+        headers = {"Authorization": f"Bearer {GO_UPC_API_KEY}"}
+        res = await client.get(url, headers=headers, timeout=8.0)
+        if res.status_code == 200:
+            data = res.json()
+            product = data.get("product", {}) or {}
+            name = product.get("name", "")
+            if name and len(name.strip()) > 3:
+                logger.info(f"[{ean}] Go-UPC found: {name}")
+                return {"name": name, "brand": product.get("brand", ""), "category": product.get("category", ""), "image": product.get("imageUrl", "")}
+    except Exception as e:
+        logger.warning(f"[{ean}] Go-UPC failed: {e}")
     return {}
 
 
@@ -229,7 +252,7 @@ def _vendor_to_domain(vendor_name: str) -> str:
 # ---------------------------------------------------------------------------
 # Prompt builder
 # ---------------------------------------------------------------------------
-def build_scrape_prompt(ean: str, market: str, user_name: str = "", ean_identity: dict = None, serp_phase_urls: dict = None) -> str:
+def build_scrape_prompt(ean: str, market: str, user_name: str = "", ean_identity_sources: dict = None, serp_phase_urls: dict = None) -> str:
     market_upper = market.upper()
     golden = GOLDEN_SITES.get(market_upper, [])
     golden_str = ", ".join(golden)
@@ -239,13 +262,21 @@ def build_scrape_prompt(ean: str, market: str, user_name: str = "", ean_identity
     market_label = "DE and AT (Germany and Austria combined)" if market_upper == "DE_AT" else market_upper
 
     identity_block = ""
-    if ean_identity:
+    ean_identity_sources = ean_identity_sources or {}
+    matched_sources = {src: data for src, data in ean_identity_sources.items() if data}
+    if matched_sources:
+        entries = "\n".join(
+            f"  [{src}]\n    Name:  {data.get('name', '')}\n    Brand: {data.get('brand', '')}"
+            for src, data in matched_sources.items()
+        )
+        agree_note = (
+            "\n  Two or more databases returned this identity — treat it as strongly confirmed."
+            if len(matched_sources) > 1 else ""
+        )
         identity_block = f"""
-CONFIRMED IDENTITY FROM EAN DATABASE:
-  EAN-Search.org has confirmed this EAN corresponds to:
-  Name:  {ean_identity.get('name', '')}
-  Brand: {ean_identity.get('brand', '')}
-  Use this as your starting point for LOCKED_BRAND and LOCKED_SIZE.
+CONFIRMED IDENTITY FROM EAN DATABASE(S):
+{entries}
+  Use this as your starting point for LOCKED_BRAND and LOCKED_SIZE.{agree_note}
 """
 
     user_name_block = ""
@@ -290,8 +321,8 @@ STEP 0 — MANDATORY IDENTITY LOCK (do this FIRST, before any price search)
 Before searching for prices, you MUST establish what product this EAN belongs to.
 Work through these identity sources IN ORDER. Do not stop until you reach one that succeeds, or exhaust all four.
 
-SOURCE 1 — EAN database lookup:
-{identity_block if identity_block else "  (no match returned by the EAN database for this EAN)"}
+SOURCE 1 — EAN database lookup (EAN-Search.org and Go-UPC, queried directly, not via web search):
+{identity_block if identity_block else "  (no match returned by either EAN database for this EAN)"}
 SOURCE 2 — user-supplied name:
 {user_name_block if user_name_block else "  (no product name was supplied by the user)"}
 SOURCE 3 — live retailer search results already fetched below:
@@ -514,14 +545,17 @@ async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dic
         empty_result["error"] = "GEMINI_API_KEY not configured"
         return empty_result
 
-    ean_identity = {}
+    ean_identity_sources = {}
     serp_phase_urls = {"phase1": [], "phase2": [], "phase3": [], "phase4": []}
     async with httpx.AsyncClient() as client:
-        ean_identity = await lookup_ean_search(ean, client)
-        search_name = user_name or ean_identity.get("name", "")
+        ean_search_identity, go_upc_identity = await asyncio.gather(
+            lookup_ean_search(ean, client), lookup_go_upc(ean, client)
+        )
+        ean_identity_sources = {"EAN-Search.org": ean_search_identity, "Go-UPC": go_upc_identity}
+        search_name = user_name or ean_search_identity.get("name", "") or go_upc_identity.get("name", "")
         serp_phase_urls = await serp_discover_urls(ean, market, search_name, client)
 
-    prompt = build_scrape_prompt(ean, market, user_name, ean_identity, serp_phase_urls)
+    prompt = build_scrape_prompt(ean, market, user_name, ean_identity_sources, serp_phase_urls)
     all_serp_urls = [r["url"] for phase in serp_phase_urls.values() for r in phase]
 
     methods = [("REST", lambda: call_gemini_rest(ean, market, prompt))]
@@ -717,6 +751,7 @@ async def health():
             text = data.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
             return {"status": "ok", "model": GEMINI_MODEL, "test_response": text[:50],
                     "ean_search": "configured" if EAN_SEARCH_TOKEN else "not configured",
+                    "go_upc": "configured" if GO_UPC_API_KEY else "not configured",
                     "serp_api": "configured" if SERP_API_KEY else "not configured"}
     except Exception as e:
         return {"status": "error", "detail": str(e)}
