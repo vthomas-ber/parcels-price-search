@@ -15,7 +15,7 @@ logger = logging.getLogger("price-scraper")
 
 # --- Configuration ---
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3-flash-preview")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-preview-05-20")
 EAN_SEARCH_TOKEN = os.getenv("EAN_SEARCH_TOKEN", "")
 SERP_API_KEY = os.getenv("SERP_API_KEY", "")
 GO_UPC_API_KEY = os.getenv("GO_UPC_API_KEY", "")
@@ -470,7 +470,7 @@ def parse_gemini_json(text: str) -> dict:
 
 async def call_gemini_rest(ean: str, market: str, prompt: str) -> dict:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}}
+    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1, "thinkingConfig": {"thinkingLevel": "LOW"}}}
     params = {"key": GEMINI_API_KEY}
     async with httpx.AsyncClient() as client:
         logger.info(f"[{ean}] REST API call to {GEMINI_MODEL}...")
@@ -492,7 +492,7 @@ async def call_gemini_rest(ean: str, market: str, prompt: str) -> dict:
 
 async def call_gemini_sdk(ean: str, market: str, prompt: str) -> dict:
     client = genai.Client(api_key=GEMINI_API_KEY)
-    config = types.GenerateContentConfig(temperature=0.1)
+    config = types.GenerateContentConfig(temperature=0.1, thinking_config=types.ThinkingConfig(thinking_level="LOW"))
     def _call():
         return client.models.generate_content(model=GEMINI_MODEL, contents=prompt, config=config)
     logger.info(f"[{ean}] SDK call to {GEMINI_MODEL}...")
@@ -763,7 +763,7 @@ async def debug_ean(ean: str, market: str = "UK", name: str = ""):
     debug_info["prompt_length"] = len(prompt)
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}}
+    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1, "thinkingConfig": {"thinkingLevel": "LOW"}}}
     try:
         async with httpx.AsyncClient() as client:
             res = await client.post(url, json=payload, params={"key": GEMINI_API_KEY}, timeout=120.0)
