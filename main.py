@@ -361,8 +361,11 @@ real-time search) is your ONLY source of retailer data — review every entry in
 LOCKED_BRAND + LOCKED_NAME + LOCKED_SIZE. Do not search, browse, or recall prices from general knowledge.
 
 PHASE 1 — GOLDEN WEBSITES ({golden_str}):
-Review every Phase 1 entry above. Apply MATCHING RULES below; record a price row only where a price is
-visible in that entry's title/snippet text.
+This list of golden sites is a search TARGET, not a guarantee of results — it tells you which sites were
+searched, not which sites have this product. Review every Phase 1 entry above. Apply MATCHING RULES below;
+record a price row only where a price is visible in that entry's title/snippet text. If a golden site named
+above does NOT appear in any Phase 1-4 entry below, that means no data was found for it — do NOT create a row
+for it anyway. A well-known retailer's name being on this list is never, by itself, evidence of a price.
 
 PHASE 2 — EXTENDED RETAILERS:
 Review every Phase 2 entry above (national grocery chains, health food stores, pet stores, specialist
@@ -425,6 +428,18 @@ PRICE RULES
 - Do not rely on brand recognition or general/training knowledge of what a retailer "usually" charges for this
   product, even for large well-known chains. Every price must trace back to an explicit number that literally
   appears in a specific entry's title/snippet text above — not an assumption based on the retailer's identity.
+- Every row MUST have rsv_incl_vat non-empty, OR promo_price non-empty (per the Promo-only rule above). A row
+  with BOTH fields empty carries no price information and must be DISCARDED — do not include a row just to
+  confirm a retailer stocks the product if you can't also report what it costs there.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FINAL CHECK — before writing the output, re-verify each row in your prices list
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+For every row you are about to include, confirm ALL of the following, and drop the row if any fail:
+  1. Its source_url is an exact character-for-character copy of a URL that appears in the entries above.
+  2. Its rsv_incl_vat or promo_price is a number that literally appears in that same entry's title/snippet text.
+  3. You did not add it merely because the retailer is well-known or listed as a golden site — real matching
+     entry text backs it up.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 OUTPUT
