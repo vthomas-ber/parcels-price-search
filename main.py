@@ -80,6 +80,21 @@ CURRENCIES = {
     "ES": "EUR", "UK": "GBP", "DK": "DKK", "PL": "PLN",
 }
 
+# Price-comparison / aggregator sites, deliberately searched per market so a retailer's
+# price can be recovered (and honestly labeled per Rule C) even when the retailer's own
+# page snippet doesn't carry a price. Never treated as identity/golden sources.
+COMPARISON_SITES = {
+    "FR":    ["idealo.fr", "leguide.com", "twenga.fr"],
+    "UK":    ["idealo.co.uk", "pricerunner.com"],
+    "NL":    ["beslist.nl", "vergelijk.nl", "kieskeurig.nl"],
+    "BE":    ["vergelijk.be", "tweakers.net"],
+    "DE_AT": ["idealo.de", "check24.de", "billiger.de", "geizhals.at", "preisrunter.de", "supermarktcheck.de"],
+    "DK":    ["pricerunner.dk", "prisjagt.dk"],
+    "IT":    ["idealo.it", "trovaprezzi.it"],
+    "ES":    ["idealo.es", "kelkoo.es"],
+    "PL":    ["ceneo.pl", "skapiec.pl"],
+}
+
 LOCAL_MARKETS = {
     "DE_AT": {"DE", "AT"}, "FR": {"FR"}, "UK": {"UK"}, "NL": {"NL"},
     "BE": {"BE"}, "IT": {"IT"}, "ES": {"ES"}, "PL": {"PL"}, "DK": {"DK"},
@@ -184,6 +199,12 @@ async def serp_discover_urls(ean: str, market: str, product_name: str, client: h
     phase2_tasks = [_serp_query(f'"{ean}"', gl, client, ean, num=10)]
     if product_name:
         phase2_tasks.append(_serp_query(f'"{product_name}" price', gl, client, ean, num=10))
+    comparison = COMPARISON_SITES.get(market_upper, [])
+    if comparison:
+        combined_comparison = " OR ".join([f"site:{s}" for s in comparison])
+        phase2_tasks.append(_serp_query(f'({combined_comparison}) "{ean}"', gl, client, ean, num=10))
+        if product_name:
+            phase2_tasks.append(_serp_query(f'({combined_comparison}) "{product_name}"', gl, client, ean, num=10))
     phase2_raw = []
     for batch in await asyncio.gather(*phase2_tasks):
         phase2_raw.extend(batch)
@@ -511,7 +532,7 @@ def parse_gemini_json(text: str) -> dict:
 
 async def call_gemini_rest(ean: str, market: str, prompt: str) -> dict:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1, "thinkingConfig": {"thinkingLevel": "LOW"}}}
+    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.0, "thinkingConfig": {"thinkingLevel": "LOW"}}}
     params = {"key": GEMINI_API_KEY}
     async with httpx.AsyncClient() as client:
         logger.info(f"[{ean}] REST API call to {GEMINI_MODEL}...")
@@ -533,7 +554,7 @@ async def call_gemini_rest(ean: str, market: str, prompt: str) -> dict:
 
 async def call_gemini_sdk(ean: str, market: str, prompt: str) -> dict:
     client = genai.Client(api_key=GEMINI_API_KEY)
-    config = types.GenerateContentConfig(temperature=0.1, thinking_config=types.ThinkingConfig(thinking_level="LOW"))
+    config = types.GenerateContentConfig(temperature=0.0, thinking_config=types.ThinkingConfig(thinking_level="LOW"))
     def _call():
         return client.models.generate_content(model=GEMINI_MODEL, contents=prompt, config=config)
     logger.info(f"[{ean}] SDK call to {GEMINI_MODEL}...")
@@ -811,7 +832,7 @@ async def debug_ean(ean: str, market: str = "UK", name: str = "", domain: str = 
     debug_info["prompt_length"] = len(prompt)
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1, "thinkingConfig": {"thinkingLevel": "LOW"}}}
+    payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.0, "thinkingConfig": {"thinkingLevel": "LOW"}}}
     try:
         async with httpx.AsyncClient() as client:
             res = await client.post(url, json=payload, params={"key": GEMINI_API_KEY}, timeout=120.0)
