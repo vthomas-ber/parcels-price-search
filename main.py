@@ -388,11 +388,18 @@ MATCHING RULES — apply to EVERY result before including it
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Rule A — Explicit EAN: The exact EAN {ean} AND the price must both be visible in the same title/snippet text entry.
 Rule B — Double Match: If EAN not visible, ALL THREE must match exactly: Brand = LOCKED_BRAND, Pack size = LOCKED_SIZE, Product name = LOCKED_NAME.
+Rule C — Aggregator/Comparison Sites: A single search-result entry may be a price-comparison or aggregator site
+(e.g. idealo.de, check24.de, supermarktcheck.de, billiger.de, geizhals.at, Google Shopping) whose snippet text
+lists several retailers and prices under one URL. If source_url's domain is NOT the retailer's own site, you
+MUST make that explicit: set vendor_name to "<Retailer Name> (via <aggregator domain>)", e.g.
+"Rewe (via supermarktcheck.de)". NEVER present a retailer name with an aggregator's source_url as if that URL
+were the retailer's own page — the vendor_name and the actual domain of source_url must be honestly consistent.
 
 DISCARD any result that fails both Rule A and Rule B.
 DISCARD any result where product name or brand does not match LOCKED_BRAND / LOCKED_NAME.
 Results matched by name only (not EAN) must be flagged [Name Match Only].
-source_url MUST be the direct URL of the entry the price/name was extracted from.
+source_url MUST be the exact URL of the entry the price/name was extracted from — never a guessed, constructed,
+or assumed retailer homepage/product URL that did not literally appear in that entry.
 The product name, price, and source_url must all come from the same entry's title/snippet text.
 BLOCKED SOURCES: Do NOT include results from Amazon (any domain) or eBay (any domain). Discard entirely.
 
@@ -424,7 +431,7 @@ Return ONLY a valid JSON object. NO markdown, NO code blocks, NO explanation bef
   "phase_4_available": true or false,
   "prices": [
     {{
-      "vendor_name": "Retailer Name (or 'Retailer Name (Out of stock)' if applicable)",
+      "vendor_name": "Retailer Name (add ' (Out of stock)' if applicable, or ' (via <aggregator domain>)' per Rule C if source_url is a comparison site)",
       "market": "for Phases 1-3 use {market_upper}, for Phase 4 use actual country found e.g. DE, FR, NL",
       "currency": "for Phases 1-3 use {currency}, for Phase 4 use actual local currency e.g. EUR, GBP, PLN",
       "rsv_incl_vat": "numeric price as string e.g. 2.00, or empty string if promo-only",
