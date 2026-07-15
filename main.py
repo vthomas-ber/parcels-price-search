@@ -398,8 +398,10 @@ were the retailer's own page — the vendor_name and the actual domain of source
 DISCARD any result that fails both Rule A and Rule B.
 DISCARD any result where product name or brand does not match LOCKED_BRAND / LOCKED_NAME.
 Results matched by name only (not EAN) must be flagged [Name Match Only].
-source_url MUST be the exact URL of the entry the price/name was extracted from — never a guessed, constructed,
-or assumed retailer homepage/product URL that did not literally appear in that entry.
+source_url MUST be copied character-for-character from the entry's URL above — never a guessed, constructed,
+retyped, or assumed retailer homepage/product URL, and never a URL edited or "cleaned up" from what's shown.
+If you cannot find an exact URL string in the entries above for a given price, leave source_url empty rather
+than approximating one.
 The product name, price, and source_url must all come from the same entry's title/snippet text.
 BLOCKED SOURCES: Do NOT include results from Amazon (any domain) or eBay (any domain). Discard entirely.
 
@@ -411,7 +413,18 @@ PRICE RULES
 - If ONLY a promo price exists: leave rsv_incl_vat empty, set price_type_flag to "Promo-only".
 - "Was" prices count as regular price.
 - Per-unit price ONLY if pack count is explicitly stated on the same page. Otherwise "Non-comparable".
-- Out of stock but price visible: include with vendor_name like "Retailer (Out of stock)".
+- Out of stock but price visible: include with vendor_name like "Retailer (Out of stock)". Only use this when
+  a price is ALSO explicitly visible in the same entry — if stock status is the only thing shown, with no
+  number, DISCARD the row rather than inventing a price to go with it.
+- Login/account-gated price: if the snippet indicates the price requires signing in or a membership (e.g.
+  "Sign in for price", "Login to see price", "Preis nach Anmeldung", "Mitgliederpreis") DISCARD the row — do
+  not guess what the logged-in price might be.
+- Unavailable/discontinued: if the snippet indicates the product is no longer available, discontinued, or
+  not found (e.g. "not available", "nicht verfügbar", "product not found", "currently unavailable") with no
+  price shown, DISCARD the row.
+- Do not rely on brand recognition or general/training knowledge of what a retailer "usually" charges for this
+  product, even for large well-known chains. Every price must trace back to an explicit number that literally
+  appears in a specific entry's title/snippet text above — not an assumption based on the retailer's identity.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 OUTPUT
@@ -747,7 +760,7 @@ async def health():
 
 
 @app.get("/debug/{ean}")
-async def debug_ean(ean: str, market: str = "UK", name: str = ""):
+async def debug_ean(ean: str, market: str = "UK", name: str = "", domain: str = ""):
     if not GEMINI_API_KEY:
         return {"error": "No API key"}
 
@@ -765,6 +778,13 @@ async def debug_ean(ean: str, market: str = "UK", name: str = ""):
         "serp_phase_counts": {k: len(v) for k, v in serp_phase_urls.items()},
         "serp_configured": bool(SERP_API_KEY),
     }
+    if domain:
+        debug_info["domain_entries"] = [
+            {"phase": phase, **entry}
+            for phase, entries in serp_phase_urls.items()
+            for entry in entries
+            if domain.lower() in entry["url"].lower()
+        ]
 
     prompt = build_scrape_prompt(ean, market.upper(), name, ean_identity_sources, serp_phase_urls)
     debug_info["prompt_length"] = len(prompt)
