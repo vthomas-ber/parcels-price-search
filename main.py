@@ -86,8 +86,8 @@ CURRENCIES = {
 COMPARISON_SITES = {
     "FR":    ["idealo.fr", "leguide.com", "twenga.fr"],
     "UK":    ["idealo.co.uk", "pricerunner.com"],
-    "NL":    ["idealo.nl", "beslist.nl", "kieskeurig.nl"],
-    "BE":    ["idealo.be", "kieskeurig.be"],
+    "NL":    ["beslist.nl", "vergelijk.nl", "kieskeurig.nl"],
+    "BE":    ["vergelijk.be", "tweakers.net"],
     "DE_AT": ["idealo.de", "check24.de", "billiger.de", "geizhals.at", "preisrunter.de", "supermarktcheck.de"],
     "DK":    ["pricerunner.dk", "prisjagt.dk"],
     "IT":    ["idealo.it", "trovaprezzi.it"],
