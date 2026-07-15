@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import uuid
 import asyncio
@@ -538,6 +539,50 @@ def parse_gemini_json(text: str) -> dict:
     raise ValueError(f"Could not extract valid JSON. Text: {cleaned[:300]}")
 
 
+# ---------------------------------------------------------------------------
+# Deterministic outlier guard — catches stale/garbled snippet prices that a
+# prompt-only instruction can silently fail to apply in a long context.
+# ---------------------------------------------------------------------------
+PRICE_NUMBER_RE = re.compile(r'(?<!\d)(\d{1,4}[.,]\d{2})(?!\d)')
+
+
+def _extract_price_numbers(text: str) -> list:
+    out = []
+    for m in PRICE_NUMBER_RE.findall(text or ""):
+        try:
+            out.append(float(m.replace(",", ".")))
+        except ValueError:
+            pass
+    return out
+
+
+def _drop_price_outliers(prices: list, serp_phase_urls: dict, ean: str, multiplier: float = 2.5) -> list:
+    """Discard rows whose rsv_incl_vat is a wild outlier vs. other price-like
+    numbers already present in that row's own source snippet — the same
+    signal the prompt asks Gemini to apply, checked here deterministically
+    so it can't be skipped."""
+    snippet_by_url = {r["url"]: r.get("snippet", "") for phase in serp_phase_urls.values() for r in phase}
+    kept = []
+    for p in prices:
+        rsv = p.get("rsv_incl_vat", "")
+        url = p.get("source_url", "")
+        if not rsv or not url or url not in snippet_by_url:
+            kept.append(p)
+            continue
+        try:
+            reported = float(str(rsv).replace(",", "."))
+        except (ValueError, TypeError):
+            kept.append(p)
+            continue
+        others = [n for n in _extract_price_numbers(snippet_by_url[url]) if abs(n - reported) > 0.005]
+        if others and reported > multiplier * max(others):
+            logger.warning(f"[{ean}] Dropped outlier price {reported} for {p.get('vendor_name')} — "
+                            f"{multiplier}x above other figures {others} in source snippet")
+            continue
+        kept.append(p)
+    return kept
+
+
 async def call_gemini_rest(ean: str, market: str, prompt: str) -> dict:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
     payload = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.0, "thinkingConfig": {"thinkingLevel": "LOW"}}}
@@ -622,6 +667,9 @@ async def call_gemini_for_ean(ean: str, market: str, user_name: str = "") -> dic
             response_text = raw["text"]
             result = parse_gemini_json(response_text)
             result["ean"] = ean
+
+            if result.get("prices"):
+                result["prices"] = _drop_price_outliers(result["prices"], serp_phase_urls, ean)
 
             md = result.get("master_data", {})
             product_name = md.get("product_name", "") or search_name
