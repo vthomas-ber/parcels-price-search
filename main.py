@@ -458,6 +458,12 @@ PRICE RULES
 - Every row MUST have rsv_incl_vat non-empty, OR promo_price non-empty (per the Promo-only rule above). A row
   with BOTH fields empty carries no price information and must be DISCARDED — do not include a row just to
   confirm a retailer stocks the product if you can't also report what it costs there.
+- Cross-check against any price range/history stated in the SAME entry: price-tracking and comparison sites
+  often show a period low/average/high alongside the "current" price (e.g. "Laagst €3,49. Gemiddeld €5,50.
+  Hoogst €5,79." followed later by a current price for a specific retailer). If the current price you are
+  about to report falls far outside that stated range, it is more likely a stale or garbled snippet fragment
+  than a real current price — DISCARD the row rather than reporting an outlier that contradicts data in the
+  same piece of text you got it from.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 FINAL CHECK — before writing the output, re-verify each row in your prices list
@@ -467,6 +473,8 @@ For every row you are about to include, confirm ALL of the following, and drop t
   2. Its rsv_incl_vat or promo_price is a number that literally appears in that same entry's title/snippet text.
   3. You did not add it merely because the retailer is well-known or listed as a golden site — real matching
      entry text backs it up.
+  4. If that same entry also states a price range/history for this product, your reported price is NOT far
+     outside that range — if it is, discard the row instead of keeping an outlier.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 OUTPUT
