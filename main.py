@@ -361,8 +361,11 @@ real-time search) is your ONLY source of retailer data — review every entry in
 LOCKED_BRAND + LOCKED_NAME + LOCKED_SIZE. Do not search, browse, or recall prices from general knowledge.
 
 PHASE 1 — GOLDEN WEBSITES ({golden_str}):
-Review every Phase 1 entry above. Apply MATCHING RULES below; record a price row only where a price is
-visible in that entry's title/snippet text.
+This list of golden sites is a search TARGET, not a guarantee of results — it tells you which sites were
+searched, not which sites have this product. Review every Phase 1 entry above. Apply MATCHING RULES below;
+record a price row only where a price is visible in that entry's title/snippet text. If a golden site named
+above does NOT appear in any Phase 1-4 entry below, that means no data was found for it — do NOT create a row
+for it anyway. A well-known retailer's name being on this list is never, by itself, evidence of a price.
 
 PHASE 2 — EXTENDED RETAILERS:
 Review every Phase 2 entry above (national grocery chains, health food stores, pet stores, specialist
@@ -412,7 +415,13 @@ PRICE RULES
 - FORBIDDEN: 2-for-X, 3-for-X, loyalty-only, basket discounts, guessed prices.
 - If ONLY a promo price exists: leave rsv_incl_vat empty, set price_type_flag to "Promo-only".
 - "Was" prices count as regular price.
-- Per-unit price ONLY if pack count is explicitly stated on the same page. Otherwise "Non-comparable".
+- rsv_incl_vat and per_unit_rsv are INDEPENDENT — always report rsv_incl_vat whenever the actual pack price is
+  visible, even if you have no way to compute a per-unit price from it (e.g. the page only shows a per-liter/
+  per-kg reference price, not a per-100g/ml one). Never leave rsv_incl_vat empty just because a per-unit figure
+  is unclear or missing.
+- Leave per_unit_rsv as an empty string always — do NOT calculate it yourself. The application computes both a
+  per-100g/ml and a per-1kg/1L price automatically from rsv_incl_vat and pack_format; your job is only to
+  report those two fields (the actual price and the pack size) as accurately as possible.
 - Out of stock but price visible: include with vendor_name like "Retailer (Out of stock)". Only use this when
   a price is ALSO explicitly visible in the same entry — if stock status is the only thing shown, with no
   number, DISCARD the row rather than inventing a price to go with it.
@@ -425,6 +434,18 @@ PRICE RULES
 - Do not rely on brand recognition or general/training knowledge of what a retailer "usually" charges for this
   product, even for large well-known chains. Every price must trace back to an explicit number that literally
   appears in a specific entry's title/snippet text above — not an assumption based on the retailer's identity.
+- Every row MUST have rsv_incl_vat non-empty, OR promo_price non-empty (per the Promo-only rule above). A row
+  with BOTH fields empty carries no price information and must be DISCARDED — do not include a row just to
+  confirm a retailer stocks the product if you can't also report what it costs there.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FINAL CHECK — before writing the output, re-verify each row in your prices list
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+For every row you are about to include, confirm ALL of the following, and drop the row if any fail:
+  1. Its source_url is an exact character-for-character copy of a URL that appears in the entries above.
+  2. Its rsv_incl_vat or promo_price is a number that literally appears in that same entry's title/snippet text.
+  3. You did not add it merely because the retailer is well-known or listed as a golden site — real matching
+     entry text backs it up.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 OUTPUT
@@ -452,7 +473,7 @@ Return ONLY a valid JSON object. NO markdown, NO code blocks, NO explanation bef
       "promo_price": "promo price as string, or empty string",
       "price_type_flag": "Regular" or "Promo-only" or "Non-comparable" or "[Name Match Only]" or "[Clearance]" or "[D2C]" or "[Niche]" or "[Niche] [Name Match Only]" or "[Cross-border]" or "[Cross-border] [Name Match Only]",
       "pack_format": "e.g. 150g",
-      "per_unit_rsv": "per-unit price as string, or Non-comparable",
+      "per_unit_rsv": "",
       "source_url": "full URL where price is visible"
     }}
   ]
