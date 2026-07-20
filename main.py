@@ -140,6 +140,7 @@ async def health():
     return {
         "status": "ok",
         "serp_api": "configured",
+        "go_upc_identity_seed": "configured" if price_pipeline.GO_UPC_API_KEY else "not configured (bare EANs with no user-supplied name will have no search seed)",
         "gemini_last_resort_reader": gemini_status,
         "gemini_model": price_pipeline.GEMINI_MODEL,
         "html_parser": price_pipeline.HTML_PARSER,

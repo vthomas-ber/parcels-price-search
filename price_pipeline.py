@@ -80,6 +80,7 @@ def soup(markup: str) -> BeautifulSoup:
 SERP_API_KEY = os.getenv("SERP_API_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-preview-05-20")
+GO_UPC_API_KEY = os.getenv("GO_UPC_API_KEY", "")
 
 FETCH_TIMEOUT = 25.0
 FETCH_CONCURRENCY = 8
@@ -288,6 +289,32 @@ def parse_pack_size(text: str) -> Optional[tuple[float, str]]:
     unit = m.group("unit").lower()
     base = "l" if unit in ("l", "ml", "cl", "liter", "litre") else "kg"
     return (round(qty * _UNIT_TO_BASE.get(unit, 1.0), 5), base)
+
+
+# ---------------------------------------------------------------------------
+# 0. IDENTITY — resolve a product name for bare EANs before discovery.
+# Only used as a SEARCH SEED and as a fallback display label when no page
+# supplies its own name. Never used to source a price or a URL — those still
+# require a fetched page to clear the evidence gate in VERIFY.
+# ---------------------------------------------------------------------------
+
+async def lookup_go_upc(ean: str, client: httpx.AsyncClient) -> dict:
+    if not GO_UPC_API_KEY:
+        return {}
+    try:
+        r = await client.get(
+            f"https://go-upc.com/api/v1/code/{ean}",
+            headers={"Authorization": f"Bearer {GO_UPC_API_KEY}"},
+            timeout=8.0,
+        )
+        if r.status_code == 200:
+            product = (r.json() or {}).get("product", {}) or {}
+            name = product.get("name", "")
+            if name and len(name.strip()) > 3:
+                return {"name": name, "brand": product.get("brand", "")}
+    except Exception as e:
+        logger.info("Go-UPC lookup failed for %s: %s", ean, e)
+    return {}
 
 
 # ---------------------------------------------------------------------------
@@ -754,7 +781,19 @@ async def run_ean(ean: str, market: str, user_name: str = "") -> dict:
 
     limits = httpx.Limits(max_connections=FETCH_CONCURRENCY)
     async with httpx.AsyncClient(limits=limits) as client:
-        candidates = await discover(client, ean, market, user_name)
+        go_upc_identity = {}
+        search_name = user_name
+        if not search_name:
+            # Bare EAN, no user-supplied name: resolve one before discovery so
+            # T1/T2/T3's name-fallback queries have something to search on.
+            # This never sources a price or URL — only a search seed and a
+            # fallback display label if no fetched page supplies its own name.
+            go_upc_identity = await lookup_go_upc(ean, client)
+            search_name = go_upc_identity.get("name", "")
+            if search_name:
+                logger.info("[%s] Go-UPC resolved name for discovery: %s", ean, search_name)
+
+        candidates = await discover(client, ean, market, search_name)
         if not candidates:
             return result
 
@@ -774,9 +813,11 @@ async def run_ean(ean: str, market: str, user_name: str = "") -> dict:
         return result
 
     # Master data from the best structured source (prefer JSON-LD, prefer T1).
+    # Page data always wins when present; Go-UPC only fills the gap if no
+    # fetched page exposed its own brand/name.
     best = sorted(rows, key=lambda r: (r["parse_method"] != "jsonld", r["tier"]))[0]
-    brand = best.get("_brand") or ""
-    name = best.get("_name") or user_name or ""
+    brand = best.get("_brand") or go_upc_identity.get("brand", "") or ""
+    name = best.get("_name") or user_name or go_upc_identity.get("name", "") or ""
     pack = next((r["pack_format"] for r in rows if r["pack_format"]), "")
 
     for r in rows:
