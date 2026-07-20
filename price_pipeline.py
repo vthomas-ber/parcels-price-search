@@ -116,7 +116,8 @@ TIER_1: dict[str, list[str]] = {
               "waitrose.com", "ocado.com"],
     "FR":    ["carrefour.fr", "auchan.fr", "coursesu.com", "intermarche.com",
               "monoprix.fr", "franprix.fr"],
-    "IT":    ["carrefour.it", "conad.it", "coop.it", "easycoop.com"],
+    "IT":    ["carrefour.it", "conad.it", "coop.it", "easycoop.com",
+              "cosicomodo.it", "spesasicura.com", "spesaonline.esselunga.it"],
     "ES":    ["carrefour.es", "dia.es", "alcampo.es", "elcorteingles.es"],
     "DK":    ["nemlig.com", "rema1000.dk", "bilkatogo.dk", "netto.dk", "coop.dk"],
     "PL":    ["carrefour.pl", "auchan.pl", "frisco.pl", "lidl.pl"],
@@ -327,8 +328,18 @@ async def discover(client: httpx.AsyncClient, ean: str, market: str,
     if t1:
         queries += [f'site:{d} "{ean}"' for d in t1]
         queries.append("(" + " OR ".join(f"site:{d}" for d in t1) + f') "{ean}"')
+        if product_name:
+            # EAN-only search on golden retailers frequently returns nothing —
+            # grocery product pages rarely expose a raw EAN string in crawlable
+            # text (confirmed live: an IT EAN search on carrefour.it surfaced
+            # only an unrelated promo PDF that happened to contain the digits).
+            # A name query on the same combined site list recovers real product
+            # pages the EAN-only query misses entirely.
+            queries.append("(" + " OR ".join(f"site:{d}" for d in t1) + f') "{product_name}"')
     if t2:
         queries.append("(" + " OR ".join(f"site:{d}" for d in t2) + f') "{ean}"')
+        if product_name:
+            queries.append("(" + " OR ".join(f"site:{d}" for d in t2) + f') "{product_name}"')
     if t3:
         queries += [f'site:{d} "{ean}"' for d in t3]
         if product_name:
