@@ -684,12 +684,58 @@ def check_plausibility(price: float, pack, base) -> tuple[str, str]:
             f"(delta {delta:.0%}) - likely trade-unit or multipack")
 
 
+# Identity backstop for pages where the EAN itself isn't found on the page.
+# Without this, scrape_one had no way to tell "this page just doesn't expose
+# the barcode" apart from "this page is for an entirely different product" —
+# both looked identical (a real price, found on a real page, EAN absent) and
+# both were accepted. This only ever discards; it never widens what a result
+# can be sourced from, so it can't weaken the evidence gate.
+_IDENTITY_STOPWORDS = {"the", "a", "an", "organic", "by", "with", "and", "in", "of", "for"}
+_PACKSIZE_TOKEN_RE = re.compile(r"^\d+(\.\d+)?(g|kg|ml|cl|l|x\d+)$", re.I)
+
+
+def _significant_tokens(text: str) -> set:
+    tokens = re.findall(r"[a-z0-9]+", (text or "").lower())
+    return {t for t in tokens if t not in _IDENTITY_STOPWORDS and not _PACKSIZE_TOKEN_RE.match(t) and len(t) > 1}
+
+
+def _identity_overlaps(known_name: str, known_brand: str, page_name: str, page_brand: str) -> Optional[bool]:
+    """True/False when there's enough to judge, None when the page supplied no
+    name/brand of its own to compare against (not evidence of a mismatch —
+    just nothing to check; caller keeps the row, same as before this existed).
+    Not exact string matching: real-world product names vary in word order,
+    descriptors and punctuation too much for that to work. Looks for shared
+    distinctive vocabulary instead, with the known brand itself as the
+    strongest single signal when we have one."""
+    known_tokens = _significant_tokens(f"{known_brand} {known_name}")
+    page_tokens = _significant_tokens(f"{page_brand} {page_name}")
+    if not known_tokens or not page_tokens:
+        return None
+
+    brand_tokens = _significant_tokens(known_brand)
+    if brand_tokens:
+        # Brand is the strongest single signal available, and it's authoritative
+        # once known: two different products in the same category can share
+        # plenty of generic category words ("chocolate", "almonds") despite
+        # being made by entirely different companies, so that overlap must
+        # NOT count as a match once a brand comparison is possible instead.
+        return bool(brand_tokens & page_tokens)
+
+    # No known brand to anchor on (e.g. a user-typed name with no clear brand
+    # token, and Go-UPC had nothing) -- fall back to overall name overlap, but
+    # require a majority of the known identity's words, not just a couple,
+    # since this weaker signal is exactly what let generic words slip through.
+    overlap = known_tokens & page_tokens
+    return len(overlap) / len(known_tokens) >= 0.6
+
+
 # ---------------------------------------------------------------------------
 # Per-candidate scrape
 # ---------------------------------------------------------------------------
 
 async def scrape_one(client: httpx.AsyncClient, ean: str, market: str,
-                     url: str, domain: str, tier: str) -> Optional[dict]:
+                     url: str, domain: str, tier: str,
+                     known_name: str = "", known_brand: str = "") -> Optional[dict]:
     currency = CURRENCIES.get(market, "EUR")
 
     f = await fetch(client, url, market)
@@ -719,6 +765,18 @@ async def scrape_one(client: httpx.AsyncClient, ean: str, market: str,
 
     # --- VERIFIED EAN match. The badge is now EARNED, not self-certified. ---
     ean_on_page = (ean in f.html) or (ean in f.text) or (ean in str(parsed.get("gtin", "")))
+
+    # --- identity backstop for anything the EAN itself didn't confirm ---
+    # An EAN match on the actual page is already the strongest possible
+    # signal, so it's exempt. Everything else only had "a real price, on a
+    # real page" to go on until now — which a page for a completely different
+    # product satisfies just as easily as the right one.
+    if not ean_on_page:
+        identity_match = _identity_overlaps(known_name, known_brand, parsed.get("name", ""), parsed.get("brand", ""))
+        if identity_match is False:
+            logger.info("[%s] DROPPED %s: page identity ('%s' / '%s') doesn't match searched identity ('%s' / '%s')",
+                        ean, domain, parsed.get("brand", ""), parsed.get("name", ""), known_brand, known_name)
+            return None
 
     if parsed.get("out_of_stock"):
         flag = "Out of stock"
@@ -811,7 +869,8 @@ async def run_ean(ean: str, market: str, user_name: str = "") -> dict:
         async def one(c):
             async with sem:
                 try:
-                    return await scrape_one(client, ean, market, *c)
+                    return await scrape_one(client, ean, market, *c,
+                                             known_name=search_name, known_brand=go_upc_identity.get("brand", ""))
                 except Exception as e:
                     logger.warning("[%s] scrape_one crashed on %s: %s", ean, c[0], e)
                     return None
