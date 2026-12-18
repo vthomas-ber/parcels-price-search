@@ -788,17 +788,19 @@ async def run_ean(ean: str, market: str, user_name: str = "") -> dict:
 
     limits = httpx.Limits(max_connections=FETCH_CONCURRENCY)
     async with httpx.AsyncClient(limits=limits) as client:
-        go_upc_identity = {}
-        search_name = user_name
-        if not search_name:
-            # Bare EAN, no user-supplied name: resolve one before discovery so
-            # T1/T2/T3's name-fallback queries have something to search on.
-            # This never sources a price or URL — only a search seed and a
-            # fallback display label if no fetched page supplies its own name.
-            go_upc_identity = await lookup_go_upc(ean, client)
-            search_name = go_upc_identity.get("name", "")
-            if search_name:
-                logger.info("[%s] Go-UPC resolved name for discovery: %s", ean, search_name)
+        # Go-UPC is always consulted and is the ground truth for SEARCH when
+        # available — it wins over a user-supplied name for what gets queried,
+        # on the premise that its catalog data searches more reliably than
+        # free-text a person typed. This never sources a price or URL (that
+        # still requires a fetched page to clear the evidence gate in VERIFY),
+        # and the user-supplied name still wins for the final displayed
+        # master_data below, untouched by this.
+        go_upc_identity = await lookup_go_upc(ean, client)
+        search_name = go_upc_identity.get("name", "") or user_name
+        if go_upc_identity.get("name") and user_name and go_upc_identity["name"] != user_name:
+            logger.info("[%s] Using Go-UPC name for search (overrides '%s'): %s", ean, user_name, go_upc_identity["name"])
+        elif go_upc_identity.get("name"):
+            logger.info("[%s] Go-UPC resolved name for search: %s", ean, go_upc_identity["name"])
 
         candidates = await discover(client, ean, market, search_name)
         if not candidates:
