@@ -79,7 +79,7 @@ def soup(markup: str) -> BeautifulSoup:
 
 SERP_API_KEY = os.getenv("SERP_API_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-preview-05-20")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 GO_UPC_API_KEY = os.getenv("GO_UPC_API_KEY", "")
 
 FETCH_TIMEOUT = 25.0
