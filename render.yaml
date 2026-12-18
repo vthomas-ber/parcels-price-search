@@ -17,7 +17,15 @@ services:
 
       # Optional: last-resort reader for pages with no structured data.
       # The pipeline degrades gracefully without it.
+      #
+      # gemini-2.5-flash-preview-05-20 (the prior value here) was retired by
+      # Google on 2025-11-18. Calls to it have been failing ever since, silently
+      # swallowed by parse_gemini_reader()'s own try/except at info-level
+      # logging — confirmed 2026-12-18, roughly 13 months after the shutdown.
+      # gemini-3.5-flash-lite is current, GA, and the cheapest tier available;
+      # this call site only ever does narrow literal-text extraction, never
+      # open-ended reasoning, so the lite tier is the right fit, not a compromise.
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash-preview-05-20
+        value: gemini-3.5-flash-lite
