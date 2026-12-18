@@ -79,7 +79,7 @@ def soup(markup: str) -> BeautifulSoup:
 
 SERP_API_KEY = os.getenv("SERP_API_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-preview-05-20")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 GO_UPC_API_KEY = os.getenv("GO_UPC_API_KEY", "")
 
 FETCH_TIMEOUT = 25.0
@@ -607,7 +607,11 @@ async def parse_gemini_reader(f: Fetched, ean: str, currency: str) -> Optional[d
             "price_valid_until": None, "out_of_stock": False, "method": "gemini_reader",
         }
     except Exception as e:
-        logger.info("gemini reader failed %s: %s", f.url, e)
+        # WARNING, not info: this is the only Gemini call site in the pipeline,
+        # and its failures were swallowed at info level for ~13 months while the
+        # configured model (gemini-2.5-flash-preview-05-20) sat retired since
+        # 2025-11-18, with nothing in the logs loud enough to catch it.
+        logger.warning("gemini reader failed %s: %s", f.url, e)
         return None
 
 
